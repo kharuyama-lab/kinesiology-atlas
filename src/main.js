@@ -19,9 +19,10 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {KNEE,KNEE_REVIEW} from '../config/knee.js';
 import {teachingLigamentTendency} from './kinematics.js';
-import {muscleColors,hipLigamentColors} from './palette.js';
+import {muscleColors,fasciaColors,tendonColors,tendonSheathColors,aponeurosisColors,spinalLigamentColors,hipLigamentColors} from './palette.js';
 import {hipPose,hipRanges,hipMuscleAction,hipLigamentScore} from './hip-motion.js';
-import {muscleGroups} from './muscle-groups.js';
+import {muscleGroups,spinalRegionMuscleGroups} from './muscle-groups.js';
+import {splitObliqueAponeurosis} from './abdominal-wall.js';
 import {kneePose} from './joint-motion.js';
 import {ligamentEngagement,ligamentAppearance} from './ligament-presentation.js';
 import {TissueFollower} from './tissue-follow.js';
@@ -31,6 +32,8 @@ import {PatellaTracker} from './patella-track.js';
 import {buildKneeContact} from './knee-contact.js';
 import {advancePlayback,playbackSpeed} from './playback.js';
 import {estimateCondyleAxis} from './knee-calibration.js';
+import {SpinalArticulation,spinalRange,spinalRegions,spinalStructureVisible,isSpinalHeadStructure,spinalSegmentAngles} from './spinal-motion.js';
+import {SpinalTissueFocus,SPINAL_DEMO_JOINT,SPINAL_DEMO_DISC} from './spinal-tissue-focus.js';
 
 import {tissues,tissueByName,nextVisibility,relevant,focusStates,englishName,japaneseName,bulkGroup} from './anatomy.js';
 
@@ -63,6 +66,9 @@ let boneState='on';
 let renderedMeniscusActive=0;
 const renderedAngles={flex:0,rot:0,valgus:0};let renderedScrew=0;
 let mode='anatomy',focus='body',motion='flex',motionValue=90,activeSelection=null;
+let renderedMuscleListFocus=null;
+let spinalRegion='neck',breathEffort='quiet';const spinalValues={flex:0,rot:0,side:0,breath:0};
+let spinalLigamentState='fade',spinalDiscState='fade',spinalTissueIsolation=false,spinalTissueReturnState=null;
 const ankleLigamentFollower=new AnkleLigamentFollower();
 const ankleMuscleFollower=new AnkleMuscleFollower();
 const ankleRetinaculumFollower=new AnkleRetinaculumFollower();
@@ -70,17 +76,20 @@ const ankleRig=new AnkleMotion(),ankleValues={flex:0,invert:0,adduct:0,compound:
 const ankleSolve=new URLSearchParams(location.search).has('ankle-solve');let ankleMotionCache=null;let ankleCacheLoad=null;let ankleBakeBusy=false;let ankleFrameMs=0;let ankleTotalFrameMs=0;
 let ankleCalibration=null;const jointDetailStates={hip:{muscle:true,ligament:true},knee:{muscle:true,ligament:true},ankle:{muscle:false,ligament:false}};
 const kneeValues={flex:90,rot:0,stress:0},hipValues={flex:0,abd:0,rot:0};
-let motionValues=kneeValues;const savedMotion={hip:'flex',knee:'flex',ankle:'flex'};const selectedMuscleGroup={hip:null,knee:null};
+let motionValues=kneeValues;const savedMotion={hip:'flex',knee:'flex',ankle:'flex',spinal:'flex'};const selectedMuscleGroup={hip:null,knee:null,ankle:null,spinal:null};
 let playing=false,playDirection=1,modeTransition=false;
 let hipWorldPoint=null,kneeWorldPoint=null,kneeModelReady=false,sideSign=1,fullBox=null,kneeScale=1,modelLoaded=false,patellaBasePosition=new THREE.Vector3();
 let landmarkReview=null;
 let condyleReview=null,activeFlexAxis=[1,0,0];
 let kneeContactModel=null,renderedContact=null;
-const tissueStates=focusStates('body');
+const tissueStates=focusStates('body');const spinalBoneStates=new Map();
 const bulkStates={bone:'on',connective:'on',muscle:'on'};
 const bodyStates=new Map();
 const materialPalette={bone:0xe6e0d5,patella:0xe3ecf1,acl:0xec739b,pcl:0xb88add,mcl:0x53c9a3,lcl:0xf1b96b,meniscus:0x79b6df,muscle:0xc98283};
 const rig={hip:new THREE.Group(),knee:new THREE.Group(),patella:new THREE.Group()};
+const spinalArticulation=new SpinalArticulation(scene);
+const spinalMuscleNames=new Set();
+const spinalTissueFocus=new SpinalTissueFocus(scene);
 const tissueFollower=new TissueFollower();
 const ligamentFollower=new LigamentFollower();
 const meniscusFollower=new MeniscusFollower();
@@ -92,15 +101,16 @@ function diagnostics(s){$('diagnostics').textContent=s}
 function status(s){$('modelStatus').textContent=s}
 function zaName(n){return typeof n.userData?.za_name==='string'?n.userData.za_name.trim():''}
 function nearestNamed(mesh){for(let p=mesh;p;p=p.parent){const nm=zaName(p);if(nm)return nm}return ''}
-function classify(name,sys){if(ankleRetinaculumNames.has(name))return 'ligament';if(sys==='skeletal')return 'bone';if(sys==='muscular')return 'muscle';return name.toLowerCase().includes('meniscus')?'meniscus':'ligament'}
+function classify(name,sys){if(ankleRetinaculumNames.has(name))return 'ligament';if(sys==='skeletal')return 'bone';const declared=tissueByName.get(name)?.[2];if(declared)return declared;if(sys==='muscular')return 'muscle';if(/intervertebral disc/i.test(name))return 'disc';return name.toLowerCase().includes('meniscus')?'meniscus':'ligament'}
 function isTracked(name,sys){return sys==='skeletal'||tissueByName.has(name)}
 function register(root,sys){let n=0;root.traverse(obj=>{const name=zaName(obj);if(name&&isTracked(name,sys)&&!registered.has(name)){registered.set(name,obj);category.set(name,classify(name,sys));n++;}});return n;}
 function ancestryDepth(n){let k=0;for(let p=n.parent;p;p=p.parent)k++;return k}
 function flatten(){scene.updateMatrixWorld(true);for(let obj of [...registered.values()].sort((a,b)=>ancestryDepth(b)-ancestryDepth(a))){if(obj.parent!==scene)scene.attach(obj)}scene.updateMatrixWorld(true)}
 function getMeshes(name){const root=registered.get(name),meshes=[];if(!root)return meshes;root.traverse(o=>{if(o.isMesh&&nearestNamed(o)===name)meshes.push(o)});return meshes;}
 function baseMaterial(name){const kind=category.get(name);let color=materialPalette.bone;if(name==='Patella.r')color=materialPalette.patella;
- if(kind==='muscle')color=muscleColors[name];if(kind==='meniscus')color=materialPalette.meniscus;
- if(hipLigamentColors[name])color=hipLigamentColors[name];if(ankleLigamentColors[name])color=ankleLigamentColors[name];if(ankleRetinaculumColors[name])color=ankleRetinaculumColors[name];
+ if(kind==='muscle')color=muscleColors[name]??materialPalette.muscle;if(kind==='tendon')color=tendonColors[name]??0xd8cbb2;if(kind==='tendonSheath')color=tendonSheathColors[name]??0xb9c8cf;if(kind==='aponeurosis')color=aponeurosisColors[name]??0xd0c4ae;if(kind==='meniscus')color=materialPalette.meniscus;
+ if(kind==='fascia')color=fasciaColors[name]??0xc7bda9;
+ if(spinalLigamentColors[name])color=spinalLigamentColors[name];if(hipLigamentColors[name])color=hipLigamentColors[name];if(ankleLigamentColors[name])color=ankleLigamentColors[name];if(ankleRetinaculumColors[name])color=ankleRetinaculumColors[name];
  if(name.includes('Anterior cruciate'))color=materialPalette.acl;
  if(name.includes('Posterior cruciate'))color=materialPalette.pcl;
  if(name.includes('tibial collateral'))color=materialPalette.mcl;
@@ -114,26 +124,81 @@ function assignMaterials(){for(const name of registered.keys()){
 }}
 function visibility(name,state){visibleStates.set(name,state);const mat=originalMaterials.get(name);if(!mat)return;
  mat.opacity=state==='fade'?.3:1;mat.transparent=state==='fade';mat.depthWrite=state!=='fade';
- for(const obj of getMeshes(name))obj.visible=state!=='off';}
+ for(const obj of getMeshes(name))obj.visible=state!=='off'&&!(focus==='spinal'&&obj.userData.spinalKinesiologyExclude);}
 function updateVisibility(){
  for(const name of registered.keys()){
   const kind=category.get(name);
-  const state=focus==='body'?bodyStates.get(name)||'on':kind==='bone'?(boneState==='off'?'off':name==='Patella.r'?(patellaState==='off'?'off':boneState==='fade'||patellaState==='fade'?'fade':'on'):boneState):relevant(name,focus)?tissueStates.get(name)||'off':'off';
+  let state;
+  if(focus==='body')state=bodyStates.get(name)||'on';
+  else if(focus==='spinal'&&spinalTissueIsolation){
+   if(kind==='bone')state=/^Vertebra T[567]$/.test(name)?boneState:'off';
+   else if(kind==='disc')state=spinalDiscState;
+   else state='off';
+  }else if(focus==='spinal'&&kind==='bone'&&!spinalStructureVisible(name))state='off';
+  else if(focus==='spinal'&&kind==='bone')state=spinalBoneStates.get(name)||boneState;
+  else if(focus==='spinal'&&kind==='disc')state=spinalDiscState;
+  else if(kind==='bone')state=boneState==='off'?'off':name==='Patella.r'?(patellaState==='off'?'off':boneState==='fade'||patellaState==='fade'?'fade':'on'):boneState;
+  else state=relevant(name,focus)?tissueStates.get(name)||'off':'off';
   visibility(name,state);
  }
+ spinalTissueFocus.setDisplay(spinalTissueIsolation,spinalLigamentState);
  for(const button of document.querySelectorAll('[data-bulk]')){const group=button.dataset.bulk,states=new Set([...registered.keys()].filter(n=>bulkGroup(n,category.get(n))===group).map(n=>bodyStates.get(n)||'on'));const state=states.size>1?'mixed':[...states][0]||'on';bulkStates[group]=state;button.dataset.state=state;button.querySelector('small').textContent=state==='fade'?'Fade':state==='mixed'?'Mixed':state.toUpperCase();}
  for(const row of document.querySelectorAll('[data-body-tissue]')){const state=bodyStates.get(row.dataset.bodyTissue)||'on';row.dataset.state=state;row.querySelector('small').textContent=state==='fade'?'Fade':state.toUpperCase();}
- syncTissueUI();
+ syncTissueUI();syncSpinalTissueControls();
  $('boneVisibility').dataset.state=boneState;$('boneVisibility').querySelector('small').textContent=boneState==='fade'?'Fade':boneState.toUpperCase();
  $('patellaVisibility').dataset.state=patellaState;$('patellaVisibility').querySelector('small').textContent=patellaState==='fade'?'Fade':patellaState.toUpperCase();
  const retState=new Set([...ankleRetinaculumNames].map(n=>tissueStates.get(n)||'off'));const ret=retState.size===1?[...retState][0]:'mixed';$('retinaculumVisibility').dataset.state=ret;$('retinaculumVisibility').querySelector('small').textContent=ret==='fade'?'Fade':ret.toUpperCase();syncJointPresets();if(activeSelection)highlightSelected(activeSelection);
 }
 function jointGroupNames(group){return tissues.filter(([name])=>registered.has(name)&&relevant(name,focus)&&bulkGroup(name,category.get(name))===group&&!ankleRetinaculumNames.has(name)).map(([name])=>name);}
-function syncJointPresets(){for(const button of document.querySelectorAll('[data-joint-bulk]')){const group=button.dataset.jointBulk,names=jointGroupNames(group),states=group==='bone'?new Set([boneState,patellaState]):new Set(names.map(name=>tissueStates.get(name)||'off')),active=states.size===1&&states.has(button.dataset.displayState);button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));button.disabled=focus==='body'||group!=='bone'&&!names.length;}}
-function setJointGroup(group,state){if(focus==='body')return;if(group==='bone'){boneState=state;patellaState=state;}else{for(const name of jointGroupNames(group))tissueStates.set(name,state);if(group==='muscle'){selectedMuscleGroup[focus]=null;for(const button of $('muscleGroups').children)button.classList.remove('selected');}}updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
+function syncSpinalTissueControls(){for(const button of document.querySelectorAll('[data-spinal-tissue]')){const state=button.dataset.spinalTissue==='disc'?spinalDiscState:spinalLigamentState,active=state===button.dataset.displayState;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));}}
+function spinalMotionBounds(){const box=new THREE.Box3();if(spinalTissueIsolation){for(const name of ['Vertebra T5','Vertebra T6','Vertebra T7',SPINAL_DEMO_DISC]){const b=worldBox(name);if(b)box.union(b)}for(const entry of spinalTissueFocus.entries){if(!entry.mesh.visible)continue;entry.mesh.updateWorldMatrix(true,false);box.union(new THREE.Box3().setFromObject(entry.mesh));}}else for(const name of spinalFocusNames(spinalRegion)){const b=worldBox(name);if(b)box.union(b)}return box;}
+function frameSpinalDemoJoint(){if(!modelLoaded)return;const box=spinalMotionBounds();if(box.isEmpty())return;const center=box.getCenter(new THREE.Vector3()),extent=box.getSize(new THREE.Vector3()).length();frame(center,extent*.98);setView('back');}
+function trackSpinalMotionFocus(){if(!modelLoaded||focus!=='spinal'||mode!=='kinesiology')return;const box=spinalMotionBounds();if(box.isEmpty())return;const delta=box.getCenter(new THREE.Vector3()).sub(controls.target);camera.position.add(delta);controls.target.add(delta);controls.update();}
+function setSpinalTissueGroup(group,state){
+ if(focus!=='spinal')return;
+ if(group==='disc'){spinalDiscState=state;updateVisibility();return;}
+ const entering=state==='on'&&!spinalTissueIsolation,leaving=state!=='on'&&spinalTissueIsolation;
+ if(entering)spinalTissueReturnState={region:spinalRegion,mode,motion,motionValue,values:{...spinalValues},breathEffort};
+ spinalLigamentState=state;spinalTissueIsolation=state==='on';
+ if(entering){setMode('kinesiology');spinalRegion='trunk';breathEffort='quiet';motionValues=spinalValues;spinalValues.flex=0;savedMotion.spinal='flex';updateModeUI();setMotion('flex');}
+ if(leaving){
+  const previous=spinalTissueReturnState;spinalTissueReturnState=null;
+  spinalRegion=previous?.region||'trunk';breathEffort=previous?.breathEffort||'quiet';
+  if(previous?.values)Object.assign(spinalValues,previous.values);
+  motionValues=spinalValues;savedMotion.spinal=previous?.motion||'flex';
+  if(previous?.mode)setMode(previous.mode);
+  updateModeUI();setMotion(previous?.motion||'flex');
+ }
+ updateVisibility();
+ if(spinalTissueIsolation)frameSpinalDemoJoint();
+ else if(leaving)frameFocus('spinal',mode==='kinesiology'?spinalRegion:null);
+}
+for(const button of document.querySelectorAll('[data-spinal-tissue]'))button.addEventListener('click',()=>setSpinalTissueGroup(button.dataset.spinalTissue,button.dataset.displayState));
+function syncJointPresets(){for(const button of document.querySelectorAll('[data-joint-bulk]')){const group=button.dataset.jointBulk,names=jointGroupNames(group),states=group==='bone'?new Set(focus==='spinal'?[...registered.keys()].filter(n=>category.get(n)==='bone'&&spinalStructureVisible(n)).map(n=>spinalBoneStates.get(n)||boneState):[boneState,patellaState]):new Set(names.map(name=>tissueStates.get(name)||'off')),active=states.size===1&&states.has(button.dataset.displayState);button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));button.disabled=focus==='body'||group!=='bone'&&!names.length;}}
+function setJointGroup(group,state){if(focus==='body')return;if(group==='bone'){boneState=state;patellaState=state;if(focus==='spinal')spinalBoneStates.clear();}else{for(const name of jointGroupNames(group))tissueStates.set(name,state);if(group==='muscle'){selectedMuscleGroup[focus]=null;for(const button of $('muscleGroups').children)button.classList.remove('selected');}}updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
 for(const button of document.querySelectorAll('[data-joint-bulk]'))button.addEventListener('click',e=>{e.preventDefault();setJointGroup(button.dataset.jointBulk,button.dataset.displayState);});
 function cycleBodyStructure(name){const value=nextVisibility(bodyStates.get(name)||'on');bodyStates.set(name,value);if(name==='Patella.r')patellaState=value;if(tissueByName.has(name))tissueStates.set(name,value);updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
-function cycleTissue(name){if(category.get(name)==='muscle'){selectedMuscleGroup[focus]=null;for(const b of $('muscleGroups').children)b.classList.remove('selected');}tissueStates.set(name,nextVisibility(tissueStates.get(name)));updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
+function cycleSpinalBone(name){spinalBoneStates.set(name,nextVisibility(spinalBoneStates.get(name)||boneState));updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
+function cycleTissue(name){if(['muscle','tendon','aponeurosis','fascia'].includes(category.get(name))){selectedMuscleGroup[focus]=null;for(const b of $('muscleGroups').querySelectorAll('[data-muscle-group]'))b.classList.remove('selected');}tissueStates.set(name,nextVisibility(tissueStates.get(name)));updateVisibility();if(focus==='spinal')updatePose();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
+function applyMuscleGroup(key,group){
+ selectedMuscleGroup[focus]=key;
+ for(const [name,,kind] of tissues){
+  const managed=focus==='spinal'?kind==='muscle'||kind==='tendon':['muscle','tendon','fascia','aponeurosis'].includes(kind);
+  if(!managed)continue;
+  const included=group.names.includes(name);
+  tissueStates.set(name,relevant(name,focus)&&included?(group.fadeNames||[]).includes(name)?'fade':'on':'off');
+ }
+ if(focus==='hip')tissueStates.set('Iliotibial tract.r','fade');
+ updateVisibility();if(focus==='spinal')updatePose();for(const button of $('muscleGroups').querySelectorAll('[data-muscle-group]'))button.classList.toggle('selected',button.dataset.muscleGroup===key);
+ if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});
+}
+function spinalDefaultMuscleState(name,kind,defaultState='on'){
+ if(kind!=='muscle')return defaultState;
+ if(/^(?:Latissimus dorsi muscle|(?:Ascending|Transverse|Descending) part of trapezius muscle)\.r$/.test(name))return 'off';
+ if(/^(?:Latissimus dorsi muscle|(?:Ascending|Transverse|Descending) part of trapezius muscle|Sternocleidomastoid muscle|External abdominal oblique muscle|Serratus anterior muscle|Splenius capitis muscle|Splenius colli muscle)\.[lr]$/.test(name))return 'fade';
+ return defaultState;
+}
+function resetSpinalMuscleStates(){for(const [name,,kind] of tissues)if((kind==='muscle'||kind==='tendon')&&relevant(name,'spinal'))tissueStates.set(name,spinalDefaultMuscleState(name,kind));}
 function cyclePatella(){patellaState=nextVisibility(focus==='body'?bodyStates.get('Patella.r')||'on':patellaState);bodyStates.set('Patella.r',patellaState);updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
 $('muscleDetailToggle').addEventListener('click',()=>{$('muscleDetails').open=!$('muscleDetails').open;});$('muscleDetails').addEventListener('toggle',()=>{$('muscleDetailToggle').setAttribute('aria-expanded',String($('muscleDetails').open));});
 $('patellaVisibility').addEventListener('click',cyclePatella);
@@ -148,7 +213,7 @@ function uiBodyLists(){for(const id of ['bodyBoneList','bodyConnectiveList','bod
  const containers={bone:'bodyBoneList',connective:'bodyConnectiveList',muscle:'bodyMuscleList'};
  for(const [name,kind] of category){const row=document.createElement('button');row.type='button';row.dataset.bodyTissue=name;
   const title=document.createElement('span');title.textContent=(japaneseName(name)||englishName(name))+(kind==='bone'&&/\.[rl]$/.test(name)?(name.endsWith('.l')?'（左）':'（右）'):'');const state=document.createElement('small');row.append(title,state);
-  const color=muscleColors[name]||hipLigamentColors[name]||ankleLigamentColors[name]||ankleRetinaculumColors[name];if(color)row.style.setProperty('--tissue-color','#'+color.toString(16).padStart(6,'0'));
+  const color=muscleColors[name]||tendonColors[name]||tendonSheathColors[name]||aponeurosisColors[name]||fasciaColors[name]||spinalLigamentColors[name]||hipLigamentColors[name]||ankleLigamentColors[name]||ankleRetinaculumColors[name]||({tendon:0xd8cbb2,tendonSheath:0xb9c8cf,aponeurosis:0xd0c4ae,fascia:0xc7bda9})[kind];if(color)row.style.setProperty('--tissue-color','#'+color.toString(16).padStart(6,'0'));
   row.addEventListener('click',()=>cycleBodyStructure(name));$(containers[bulkGroup(name,kind)]).append(row);
  }
 }
@@ -177,6 +242,13 @@ function fadeLeftSkeleton(){
  }
 }
 function worldBox(name){const obj=registered.get(name);return obj?new THREE.Box3().setFromObject(obj):null;}
+function isolateRectusAbdominis(){
+ for(const side of ['l','r']){const rectusBounds=worldBox(`Rectus abdominis muscle.${side}`);if(!rectusBounds)continue;
+  for(const muscle of ['External abdominal oblique','Internal abdominal oblique']){const name=`${muscle} muscle.${side}`,root=registered.get(name);if(!root)continue;
+   for(const mesh of getMeshes(name)){const split=splitObliqueAponeurosis(mesh,rectusBounds);if(!split)continue;mesh.geometry=split.muscleGeometry;mesh.geometry.computeVertexNormals();split.aponeurosisGeometry.dispose();}
+  }
+ }
+}
 const tempV=new THREE.Vector3();
 function nearBoneEnd(name,frac,nearMax){const obj=registered.get(name),b=worldBox(name);if(!obj||!b)return null;
  const minY=b.min.y,maxY=b.max.y,cut=(maxY-minY)*frac;let x=0,z=0,y=0,count=0;
@@ -260,7 +332,7 @@ function buildAxis(){axisReference.clear();axisGroup.clear();const l=Math.max(kn
  line(axisReference,'ML femur',through(ml,l*.7).map(p=>p.add(kneeBasePosition)),0x65caff,true);
 
 }
-function updatePose(){if(!kneeModelReady)return;
+function updatePose(){spinalArticulation.apply(focus==='spinal'&&mode==='kinesiology'?spinalRegion:'neck',focus==='spinal'&&mode==='kinesiology'?motion:'flex',focus==='spinal'&&mode==='kinesiology'?motionValue:0,breathEffort);const localDemoAngle=spinalSegmentAngles(spinalRegion,motion,motionValue).get(SPINAL_DEMO_JOINT)||0;spinalTissueFocus.update(motion,localDemoAngle);trackSpinalMotionFocus();if(!kneeModelReady)return;
  const moving=mode==='kinesiology'&&focus==='knee';
  const pose=kneePose(focus!=='knee'?'flex':motion,motionValue,sideSign,{anatomy:!moving,flexAxis:activeFlexAxis,coupled:coupledMotion,contactModel:kneeContactModel});const flex=pose.angles.flex;
  if(mode==='kinesiology'&&focus==='hip')pose.hip.copy(hipPose(motion,motionValue,sideSign));
@@ -276,66 +348,133 @@ function updatePose(){if(!kneeModelReady)return;
  axisReference.visible=axisOn&&moving;
  if(!boneReview){const p=teachingLigamentTendency(motion,motionValue);
  const markup=['mcl','lcl','acl','pcl'].map(key=>`<div class="ligItem"><strong>${key.toUpperCase()}</strong><span>${({'強調':'Emphasized','通常':'Baseline','角度依存':'Angle dependent','弛緩傾向':'Reduced restraint'})[p[key]]||'Baseline'}</span></div>`).join('');if($('ligamentStatus').innerHTML!==markup)$('ligamentStatus').innerHTML=markup;}
- const shown=Math.round(motionValue);
+ const shown=Math.round(motionValue),breathReadout=breathEffort==='forced'?`${Math.round(Math.abs(motionValue-50)*2)}%`:`${shown}%`;
  $('angleReadout').textContent=focus==='ankle'?Math.abs(shown)+'°':motion==='stress'?(motionValue<0?'内反 ':motionValue>0?'外反 ':'')+Math.abs(shown)+'°':
-  motion==='rot'?(motionValue<0?'内旋 ':motionValue>0?'外旋 ':'')+Math.abs(shown)+'°':`${Math.round(focus==='hip'?motionValue:flex)}°`;
+   focus==='spinal'?spinalRegion==='thorax'&&motion==='breath'?breathReadout:`${motionValue>0?'+':''}${shown}°`:motion==='rot'?(motionValue<0?'内旋 ':motionValue>0?'外旋 ':'')+Math.abs(shown)+'°':`${Math.round(focus==='hip'?motionValue:flex)}°`;
 }
 function frame(target,extent){const d=Math.max(extent,.02);controls.target.copy(target);camera.position.copy(target).add(new THREE.Vector3(d*.5,d*.32,d*2.45));camera.near=Math.max(.0001,d/1500);camera.far=Math.max(1000,d*200);camera.updateProjectionMatrix();controls.update()}
-function frameFocus(f=focus){if(!modelLoaded)return;
+function spinalFocusNames(region){
+ const names=[...registered.keys()];
+ const head=name=>isSpinalHeadStructure(name);
+ const cervical=name=>/^(Atlas \(C1\)|Axis \(C2\)|Vertebra C\d+)$/i.test(name);
+ const thoracic=name=>/^Vertebra T\d+$/i.test(name);
+ const lumbar=name=>/^Vertebra L\d+$/i.test(name);
+ const pelvis=name=>/^(Sacrum|Coccyx|Hip bone)(\.[lr])?$/i.test(name);
+ const ribs=name=>/rib/i.test(name)||/sternum/i.test(name);
+ const shoulder=name=>/^(Clavicle|Scapula)\./i.test(name);
+ if(!region)return names.filter(name=>head(name)||cervical(name)||thoracic(name)||lumbar(name)||/^(Sacrum|Coccyx)$/i.test(name));
+ if(region==='neck')return names.filter(name=>head(name)||cervical(name)||/^Vertebra T[12]$/i.test(name)||shoulder(name));
+ if(region==='trunk')return names.filter(name=>thoracic(name)||lumbar(name)||pelvis(name)||ribs(name)||shoulder(name));
+ return names.filter(name=>thoracic(name)||ribs(name)||shoulder(name));
+}
+function frameFocus(f=focus,spinalScope=null){if(!modelLoaded)return;
+  if(f==='spinal'){
+   if(spinalTissueIsolation){frameSpinalDemoJoint();return;}
+   const box=new THREE.Box3();for(const name of spinalFocusNames(spinalScope)){const b=worldBox(name);if(b)box.union(b)}
+   if(!box.isEmpty()){const center=box.getCenter(new THREE.Vector3()),extent=box.getSize(new THREE.Vector3()).length();frame(center,extent*.82);}return;
+  }
  if(f==='body'&&fullBox){const d=fullBox.getSize(new THREE.Vector3()).length();frame(hipWorldPoint,d*.65);return;}
  if(f==='knee'&&kneeWorldPoint){frame(kneeModelReady?kneeObservation():kneeWorldPoint,kneeScale*3.1);return;}
  if(f==='ankle'&&ankleRig.ready){frame(ankleRig.center(),.21);return;}
  if(f==='hip'&&hipWorldPoint){frame(hipWorldPoint,kneeScale*4.2);return;}
 }
-function setFocus(f){if(jointDetailStates[focus])for(const kind of ['muscle','ligament'])jointDetailStates[focus][kind]=$(kind+'Details').open;if(jointDetailStates[f])for(const kind of ['muscle','ligament'])$(kind+'Details').open=jointDetailStates[f][kind];if(focus in axisStates)axisStates[focus]=$('axisToggle').checked;if(f in axisStates)$('axisToggle').checked=axisStates[f];if(f!=='body')selectedMuscleGroup[f]=null;if(focus!=='body')savedMotion[focus]=motion;focus=f;if(f==='ankle'&&modelLoaded&&!ankleSolve)loadAnkleCache();motionValues=f==='ankle'?ankleValues:f==='hip'?hipValues:kneeValues;renderedMeniscusActive=mode==='kinesiology'&&f==='knee'?1:0;activeSelection=null;$('selectedStructure').textContent='Click a structure';$('floatingSelection').hidden=true;
+function setFocus(f){if(focus==='spinal'&&f!=='spinal'){spinalTissueIsolation=false;spinalTissueReturnState=null;spinalLigamentState='fade';}if(jointDetailStates[focus])for(const kind of ['muscle','ligament'])jointDetailStates[focus][kind]=$(kind+'Details').open;if(jointDetailStates[f])for(const kind of ['muscle','ligament'])$(kind+'Details').open=jointDetailStates[f][kind];if(focus in axisStates)axisStates[focus]=$('axisToggle').checked;if(f in axisStates)$('axisToggle').checked=axisStates[f];if(f!=='body')selectedMuscleGroup[f]=null;if(focus!=='body')savedMotion[focus]=motion;if(f==='spinal'){spinalBoneStates.clear();spinalRegion='neck';breathEffort='quiet';spinalLigamentState='fade';spinalDiscState='fade';spinalTissueIsolation=false;spinalTissueReturnState=null;Object.assign(spinalValues,{flex:0,rot:0,side:0,breath:50});savedMotion.spinal='flex';}focus=f;if(f==='ankle'&&modelLoaded&&!ankleSolve)loadAnkleCache();motionValues=f==='ankle'?ankleValues:f==='hip'?hipValues:f==='spinal'?spinalValues:kneeValues;renderedMeniscusActive=mode==='kinesiology'&&f==='knee'?1:0;activeSelection=null;$('selectedStructure').textContent='Click a structure';$('floatingSelection').hidden=true;
  for(const el of document.querySelectorAll('[data-focus]'))el.classList.toggle('selected',el.dataset.focus===f);
- for(const [name,defaultState] of focusStates(f)){const state=f==='ankle'&&category.get(name)!=='muscle'&&defaultState==='on'?'fade':defaultState;tissueStates.set(name,boneReview&&f==='knee'?(category.get(name)==='meniscus'||ligamentReview&&name in kneeLigamentBones?'on':'off'):state);}
+ for(const [name,defaultState] of focusStates(f)){const kind=category.get(name);const state=f==='spinal'?(kind==='disc'?spinalDiscState:['ligament','fascia','aponeurosis','tendonSheath'].includes(kind)?spinalLigamentState:spinalDefaultMuscleState(name,kind,defaultState)):f==='ankle'&&['ligament','tendonSheath'].includes(kind)&&defaultState==='on'?'fade':defaultState;tissueStates.set(name,boneReview&&f==='knee'?(kind==='meniscus'||ligamentReview&&name in kneeLigamentBones?'on':'off'):state);}
  if(f!=='body'&&!(boneReview&&f==='knee'))tissueStates.set('Iliotibial tract.r','fade');
- if(f==='body'){axisStates.knee=false;axisStates.ankle=true;boneState='on';patellaState='fade';$('axisToggle').checked=false;bodyStates.clear();for(const name of registered.keys())bodyStates.set(name,'on');Object.assign(bulkStates,{bone:'on',connective:'on',muscle:'on'});document.querySelectorAll('[data-body-details]').forEach(el=>el.open=false);Object.assign(kneeValues,{flex:90,rot:0,stress:0});Object.assign(hipValues,{flex:0,abd:0,rot:0});Object.assign(ankleValues,{flex:0,invert:0,adduct:0,compound:0});savedMotion.ankle='flex';savedMotion.hip=savedMotion.knee='flex';setMotion('flex');}
- updateModeUI();setMotion(f==='body'?'flex':savedMotion[f]);updatePose();updateVisibility();
+ if(f==='body'){axisStates.knee=false;axisStates.ankle=true;boneState='on';patellaState='fade';$('axisToggle').checked=false;bodyStates.clear();for(const name of registered.keys()){const kind=category.get(name);bodyStates.set(name,['fascia','aponeurosis','tendonSheath'].includes(kind)?'fade':'on');}Object.assign(bulkStates,{bone:'on',connective:'mixed',muscle:'on'});document.querySelectorAll('[data-body-details]').forEach(el=>el.open=false);Object.assign(kneeValues,{flex:90,rot:0,stress:0});Object.assign(hipValues,{flex:0,abd:0,rot:0});Object.assign(ankleValues,{flex:0,invert:0,adduct:0,compound:0});savedMotion.ankle='flex';savedMotion.hip=savedMotion.knee='flex';setMotion('flex');}
+ updateModeUI();setMotion(f==='body'?'flex':f==='spinal'&&spinalRegion==='thorax'?'breath':savedMotion[f]);updatePose();updateVisibility();
  // Focus is an intentional framing operation; frame the target pose rather than an intermediate tween.
  if(poseTarget){Object.assign(renderedAngles,poseTarget.angles);renderedScrew=poseTarget.screw;rig.hip.quaternion.copy(poseTarget.hip);rig.knee.quaternion.copy(poseTarget.knee);rig.knee.position.copy(poseTarget.kneePosition);rig.patella.position.copy(poseTarget.patella);rig.patella.quaternion.copy(poseTarget.patellaRotation);modeTransition=false;scene.updateMatrixWorld(true);}
  if(f!=='ankle'){ankleRig.value=ankleRig.target=0;ankleRig.update(0,false,false);}
- frameFocus(f);
+ frameFocus(f,f==='spinal'&&mode==='kinesiology'?spinalRegion:null);
 }
 function setPlaying(value){playing=value;if(value&&poseTarget&&(rig.hip.quaternion.angleTo(poseTarget.hip)>.001||rig.knee.quaternion.angleTo(poseTarget.knee)>.001))modeTransition=true;$('playMotion').textContent=value?'Pause':'Auto';$('playMotion').setAttribute('aria-pressed',String(value));}
 function setMotion(m){setPlaying(false);playDirection=1;motion=m;motionValue=motionValues[m];
  for(const el of document.querySelectorAll('[data-motion]'))el.classList.toggle('selected',el.dataset.motion===m);
  const sl=$('motionSlider');const ranges={flex:[...KNEE.flexionRange,90,'伸展 / Extension 0°',`屈曲 / Flexion ${KNEE.flexionRange[1]}°`],rot:[-15,30,0,'内旋 / Internal 15°','外旋 / External 30°'],stress:[-3,3,0,'内反 / Varus 3°','外反 / Valgus 3°']};
- const v=(focus==='ankle'?ankleRanges:focus==='hip'?hipRanges:ranges)[m];sl.min=v[0];sl.max=v[1];sl.step='.1';sl.value=motionValue;$('negativeLabel').textContent=v[3].replace(/ \/ [A-Za-z]+ /,' ');$('positiveLabel').textContent=v[4].replace(/ \/ [A-Za-z]+ /,' ');updatePose()}
+ const spinal=[...spinalRange(spinalRegion,m),0],spinalLabels=m==='breath'?['呼気 / Expiration','吸気 / Inspiration']:m==='flex'?[`${Math.abs(spinal[0])}° 伸展 / Extension`,`${spinal[1]}° 屈曲 / Flexion`]:m==='rot'?['左回旋 / Left rotation','右回旋 / Right rotation']:['左側屈 / Left lateral flexion','右側屈 / Right lateral flexion'];
+  const v=focus==='spinal'?[spinal[0],spinal[1],0,spinalLabels[0],spinalLabels[1]]:(focus==='ankle'?ankleRanges:focus==='hip'?hipRanges:ranges)[m];sl.min=v[0];sl.max=v[1];sl.step='.1';sl.value=motionValue;sl.setAttribute('aria-label',focus==='spinal'&&spinalRegion==='thorax'?'Breathing phase':'Joint angle');$('negativeLabel').textContent=v[3].replace(/ \/ [A-Za-z]+ /,' ');$('positiveLabel').textContent=v[4].replace(/ \/ [A-Za-z]+ /,' ');updatePose();if(focus==='spinal'&&mode==='kinesiology'&&modelLoaded)frameFocus('spinal',spinalRegion)}
+function spinalMuscleGroupSection(key){
+ if(key.includes('neck'))return ['頸部筋群 / Neck muscles','neck'];
+ if(key.includes('trunk'))return ['体幹筋群 / Trunk muscles','trunk'];
+ if(key.includes('quiet-')||key.includes('forced-')||key==='spinal-core')return ['胸郭・呼吸筋群 / Thoracic and respiratory muscles','thorax'];
+ return ['体幹筋群 / Trunk muscles','trunk'];
+}
+function appendMuscleGroupButton(parent,key,group){
+ const button=document.createElement('button');button.type='button';button.dataset.muscleGroup=key;button.classList.toggle('selected',selectedMuscleGroup[focus]===key);button.textContent=group.label;button.title=group.title||'';
+ button.addEventListener('click',()=>applyMuscleGroup(key,group));parent.append(button);
+}
 function updateModeUI(){
- $('muscleGroups').replaceChildren();for(const [key,group] of Object.entries(muscleGroups[focus]||{})){const b=document.createElement('button');b.type='button';b.dataset.muscleGroup=key;b.classList.toggle('selected',selectedMuscleGroup[focus]===key);b.textContent=group.label;b.title=group.title||({flex:'Flexion',ext:'Extension',ir:'Internal rotation',er:'External rotation',abd:'Abduction',add:'Adduction',dorsiflex:'Dorsiflexion',plantarflex:'Plantarflexion',inversion:'Inversion',eversion:'Eversion'})[key];b.addEventListener('click',()=>{selectedMuscleGroup[focus]=key;for(const [name,,kind] of tissues)if(kind==='muscle')tissueStates.set(name,relevant(name,focus)&&group.names.includes(name)?'on':'off');if(focus==='hip')tissueStates.set('Iliotibial tract.r','fade');updateVisibility();for(const button of $('muscleGroups').children)button.classList.toggle('selected',button===b);if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});});$('muscleGroups').append(b);}
+ if(renderedMuscleListFocus!==focus){uiMuscleList(focus==='spinal');renderedMuscleListFocus=focus;}
+ $('muscleDetails').open=focus!=='spinal';
+ $('muscleGroups').replaceChildren();
+  const spinalGroups=focus==='spinal'&&mode==='kinesiology'?spinalRegionMuscleGroups(spinalRegion,breathEffort):null;
+ const spinalAnatomy=focus==='spinal'&&mode==='anatomy';$('muscleGroups').hidden=spinalAnatomy;$('muscleGroups').dataset.layout=spinalGroups?(Object.keys(spinalGroups).length===1?'spinal-single':'spinal-pair'):'';
+  const groupSet=spinalAnatomy?{}:spinalGroups||muscleGroups[focus]||{};
+ if(spinalGroups){
+  const sections=new Map();for(const [key,group] of Object.entries(groupSet)){const [label,sectionKey]=spinalMuscleGroupSection(key);if(!sections.has(sectionKey))sections.set(sectionKey,{label,groups:[]});sections.get(sectionKey).groups.push([key,group]);}
+  for(const {label,groups} of sections.values()){
+   const section=document.createElement('section');section.className='spinalMuscleGroupSection';section.setAttribute('aria-label',label);
+   const heading=document.createElement('div');heading.className='spinalMuscleGroupHeading';heading.textContent=label;section.append(heading);
+   const buttons=document.createElement('div');buttons.className='spinalMuscleGroupButtons';buttons.setAttribute('role','group');buttons.setAttribute('aria-label',label);
+   if(groups.length===1)buttons.dataset.count='1';for(const [key,group] of groups)appendMuscleGroupButton(buttons,key,group);section.append(buttons);$('muscleGroups').append(section);
+  }
+ }else for(const [key,group] of Object.entries(groupSet))appendMuscleGroupButton($('muscleGroups'),key,group);
 
- const kinds=focus==='ankle'?ankleKinds:focus==='hip'?[['flex','屈曲・伸展','Flexion / Extension'],['abd','外転・内転','Abduction / Adduction'],['rot','内旋・外旋','Rotation']]:[['flex','屈曲・伸展','Flexion / Extension'],['rot','内旋・外旋','Rotation'],['stress','内反・外反','Varus / Valgus']];
+ const moving=mode==='kinesiology',spinalMotion=focus==='spinal';$('spinalRegionSelector').hidden=!(moving&&spinalMotion);$('breathEffortToggle').hidden=!(moving&&spinalMotion&&spinalRegion==='thorax');for(const b of document.querySelectorAll('[data-breath-effort]'))b.classList.toggle('selected',b.dataset.breathEffort===breathEffort);
+ for(const b of document.querySelectorAll('[data-spinal-region]'))b.classList.toggle('selected',b.dataset.spinalRegion===spinalRegion);
+ const kinds=spinalMotion?spinalRegion==='thorax'?[]:[['flex','屈曲・伸展','Flexion / Extension'],['rot','体軸回旋','Axial rotation'],['side','側屈','Lateral flexion']]:focus==='ankle'?ankleKinds:focus==='hip'?[['flex','屈曲・伸展','Flexion / Extension'],['abd','外転・内転','Abduction / Adduction'],['rot','内旋・外旋','Rotation']]:[['flex','屈曲・伸展','Flexion / Extension'],['rot','内旋・外旋','Rotation'],['stress','内反・外反','Varus / Valgus']];
  document.querySelectorAll('[data-motion]').forEach((b,i)=>{b.hidden=!kinds[i];if(!kinds[i])return;b.dataset.motion=kinds[i][0];b.querySelector('span').textContent=kinds[i][1];b.querySelector('small').textContent=kinds[i][2];b.classList.toggle('selected',b.dataset.motion===motion);});
- $('motionSection').querySelector('.smallhead').textContent=focus==='ankle'?'足関節運動 / Ankle motion':focus==='hip'?'股関節運動 / Hip motion':'膝関節運動 / Knee motion';
+ $('motionSection').querySelector('.smallhead').textContent=spinalMotion?'脊柱運動 / Spinal motion':focus==='ankle'?'足関節運動 / Ankle motion':focus==='hip'?'股関節運動 / Hip motion':'膝関節運動 / Knee motion';
  $('sidebar').dataset.joint=focus;
- $('jointConnectiveLabel').textContent=focus==='hip'?'靭帯 / Ligaments':'靭帯・半月板 / Ligaments & menisci';
+$('jointConnectiveLabel').textContent=focus==='hip'?'靭帯 / Ligaments':'Connective tissues';
 
- const moving=mode==='kinesiology';
- $('bodyDisplay').hidden=focus!=='body';$('patellaDisplay').hidden=focus!=='knee';$('hipBoneDisplay').hidden=focus!=='hip';$('patellaVisibility').hidden=focus!=='knee';$('axisVisibility').hidden=focus!=='knee';document.querySelectorAll('.jointDisplay').forEach(el=>el.hidden=focus==='body'||boneReview&&focus==='knee');
- $('retinaculumVisibility').hidden=focus!=='ankle';$('jointConnectiveLabel').textContent='靭帯・半月板 / Ligaments & menisci';$('hipBoneDisplay').hidden=focus!=='hip';$('ligamentList').hidden=false;if(focus==='ankle'){document.querySelectorAll('.jointDisplay').forEach(el=>el.hidden=true);$('patellaDisplay').hidden=false;$('patellaVisibility').hidden=true;$('axisVisibility').hidden=false;$('ligamentList').closest('.jointDisplay').hidden=false;$('jointConnectiveLabel').textContent='靭帯 / Ligaments';$('muscleList').closest('.jointDisplay').hidden=false;}syncJointPresets();
+ $('bodyDisplay').hidden=focus!=='body';$('spinalDisplay').hidden=focus!=='spinal';$('patellaDisplay').hidden=focus!=='knee';$('hipBoneDisplay').hidden=focus!=='hip';$('patellaVisibility').hidden=focus!=='knee';$('axisVisibility').hidden=focus!=='knee';document.querySelectorAll('.jointDisplay').forEach(el=>el.hidden=focus==='body'||focus==='spinal'||boneReview&&focus==='knee');
+ $('retinaculumVisibility').hidden=focus!=='ankle';$('jointConnectiveLabel').textContent='結合組織 / Connective tissues';$('hipBoneDisplay').hidden=focus!=='hip';$('ligamentList').hidden=false;if(focus==='ankle'){document.querySelectorAll('.jointDisplay').forEach(el=>el.hidden=true);$('patellaDisplay').hidden=false;$('patellaVisibility').hidden=true;$('axisVisibility').hidden=false;$('ligamentList').closest('.jointDisplay').hidden=false;$('jointConnectiveLabel').textContent='靭帯・腱 / Ligaments & tendons';$('muscleList').closest('.jointDisplay').hidden=false;}syncJointPresets();
+ if(focus==='spinal')$('muscleList').closest('.jointDisplay').hidden=false;
  if(ligamentReview&&focus==='knee')$('ligamentList').closest('.jointDisplay').hidden=false;
  $('ligamentTendency').hidden=boneReview||focus!=='knee';$('axisLabel').title=focus==='ankle'?'選択した運動の回転軸 / Rotation axis for the selected motion (teaching reference).':'Femur: fixed shaft and horizontal condylar reference (dashed). Tibia: three axes sharing one origin (solid). Shaft estimates; FTA is not calibrated.';
  $('motionSection').hidden=!(moving&&focus!=='body');
  $('playMotion').hidden=!(moving&&focus!=='body');
  $('sectionEyebrow').textContent=moving?'MODE 2':'MODE 1';
- $('sectionTitle').textContent=({body:'Whole Body',hip:'股関節 / Hip',knee:'膝関節 / Knee',ankle:'足関節 / Ankle'})[focus];
- $('stageBadge').textContent=moving?(focus==='ankle'?'Joint Kinesiology · Ankle':focus==='knee'?(patellaTrial?'Patella arc test · Rejected':coupledMotion?'Joint Kinesiology · Knee':'Fixed axis · Comparison'):'Joint Kinesiology · Hip'):'Anatomy';
+ $('sectionTitle').textContent=({body:'Whole Body',hip:'股関節 / Hip',knee:'膝関節 / Knee',ankle:'足関節 / Ankle',spinal:'脊柱 / Spinal'})[focus];
+ $('stageBadge').textContent=moving?(focus==='spinal'?(spinalTissueIsolation?'T6–T7 · Intervertebral segment':`Segmental Kinesiology · ${spinalRegions.find(r=>r.id===spinalRegion)?.en||'Spinal'}`):focus==='ankle'?'Joint Kinesiology · Ankle':focus==='knee'?(patellaTrial?'Patella arc test · Rejected':coupledMotion?'Joint Kinesiology · Knee':'Fixed axis · Comparison'):'Joint Kinesiology · Hip'):'Anatomy';
 }
-function setMode(m){if(mode===m)return;mode=m;modeTransition=true;
+function setMode(m){if(mode===m)return;if(focus==='spinal'&&m==='anatomy'&&spinalTissueIsolation){spinalTissueIsolation=false;spinalTissueReturnState=null;spinalLigamentState='fade';}mode=m;modeTransition=true;
  for(const el of document.querySelectorAll('[data-mode]'))el.classList.toggle('selected',el.dataset.mode===m);
- updateModeUI();updatePose();
+ if(focus==='spinal'&&m==='anatomy'){selectedMuscleGroup.spinal=null;resetSpinalMuscleStates();updateVisibility();}
+ updateModeUI();updatePose();if(focus==='spinal'&&modelLoaded)frameFocus('spinal',m==='kinesiology'?spinalRegion:null);
  // Deliberately preserve camera, focus, selection, tissue states and common UI.
 }
 function setView(v){if(!modelLoaded)return;const target=controls.target.clone(),d=Math.max(camera.position.distanceTo(target),.01);
  const dirs={front:[0,0,1],back:[0,0,-1],lateral:[sideSign,0,0],medial:[-sideSign,0,0],iso:[sideSign*.8,.4,1]};camera.position.copy(target).add(new THREE.Vector3(...dirs[v]).normalize().multiplyScalar(d));camera.up.set(0,1,0);controls.update();}
-function uiMuscleList(){for(const [name,jp,kind] of tissues){if(ankleRetinaculumNames.has(name))continue;
- const b=document.createElement('button');b.type='button';b.dataset.tissue=name;
- const title=document.createElement('span');title.textContent=jp;const state=document.createElement('small');b.append(title,state);
- const color=muscleColors[name]||hipLigamentColors[name]||ankleLigamentColors[name];if(color)b.style.setProperty('--tissue-color','#'+color.toString(16).padStart(6,'0'));
- b.addEventListener('click',()=>cycleTissue(name));$(kind==='muscle'?'muscleList':'ligamentList').append(b);
-}}
+ function spinalMuscleRegion(name){
+  if(/capitis|colli|scalen|sternocleidomastoid|rectus anterior capitis|rectus lateralis capitis|obliquus .*capitis/i.test(name))return 'neck';
+  if(/diaphragm|intercostal|transversus thoracis|serratus posterior/i.test(name))return 'thorax';
+  if(/rectus abdominis|abdominal oblique|transversus abdominis|psoas|quadratus lumborum/i.test(name))return 'abdomen';
+  if(/trapezius|rhomboid|latissimus|serratus anterior/i.test(name))return 'shoulder';
+  if(/pubococcygeus|iliococcygeus|coccygeus|pelvic floor/i.test(name))return 'pelvic';
+  if(/iliocostalis|longissimus|spinalis|semispinalis|multifidus|rotatores|interspinal|intertransvers|erector spinae/i.test(name))return 'back';
+  return 'other';
+ }
+ function makeTissueButton(name,jp,kind){
+  const b=document.createElement('button');b.type='button';b.dataset.tissue=name;
+  const title=document.createElement('span');title.textContent=jp;const state=document.createElement('small');b.append(title,state);
+  const color=muscleColors[name]||tendonColors[name]||tendonSheathColors[name]||aponeurosisColors[name]||fasciaColors[name]||hipLigamentColors[name]||ankleLigamentColors[name]||({tendon:0xd8cbb2,tendonSheath:0xb9c8cf,aponeurosis:0xd0c4ae,fascia:0xc7bda9})[kind];if(color)b.style.setProperty('--tissue-color','#'+color.toString(16).padStart(6,'0'));
+  b.addEventListener('click',()=>cycleTissue(name));return b;
+ }
+ function uiMuscleList(groupSpinal=false){
+  const muscleList=$('muscleList'),ligamentList=$('ligamentList');muscleList.replaceChildren();ligamentList.replaceChildren();
+  if(groupSpinal){
+   const regions=[['neck','頸部 / Neck'],['back','背部・脊柱 / Back & spine'],['thorax','胸郭 / Thorax'],['abdomen','腹部 / Abdomen'],['shoulder','肩甲帯 / Shoulder girdle'],['pelvic','骨盤底 / Pelvic floor'],['other','その他 / Other']];
+   const groups=new Map(regions.map(([key,label])=>[key,{label,items:[]} ]));
+   for(const [name,jp,kind] of tissues){if(ankleRetinaculumNames.has(name))continue;if(kind==='muscle')groups.get(spinalMuscleRegion(name)).items.push([name,jp,kind]);else ligamentList.append(makeTissueButton(name,jp,kind));}
+   for(const [key,{label,items}] of groups){if(!items.length)continue;const section=document.createElement('section');section.className='spinalAnatomicalMuscleGroup';const heading=document.createElement('div');heading.className='spinalAnatomicalMuscleHeading';heading.textContent=label;section.append(heading);const list=document.createElement('div');list.className='tissueList';for(const item of items)list.append(makeTissueButton(...item));section.append(list);muscleList.append(section);}
+   return;
+  }
+  for(const [name,jp,kind] of tissues){if(ankleRetinaculumNames.has(name))continue;(kind==='muscle'?muscleList:ligamentList).append(makeTissueButton(name,jp,kind));}
+ }
 function highlightSelected(name){for(const [k,m] of originalMaterials){const picked=k===name&&visibleStates.get(k)!=='off';m.emissive.setHex(picked?0x2e7baa:0x000000);m.emissiveIntensity=picked?.12:0;}}
 let selectionPoint=null;
 function positionSelection(){const el=$('floatingSelection');if(el.hidden||!selectionPoint)return;
@@ -352,7 +491,7 @@ function selectStructure(name,{point=null,showFloating=true}={}){activeSelection
  for(const id of ['selectedStructure','floatingSelection']){const el=$(id);el.replaceChildren();
   const title=document.createElement('div');title.className='selectedName';title.textContent=japaneseName(name)||englishName(name);el.append(title);
   if(id==='floatingSelection'){const en=document.createElement('div');en.className='selectedEnglish';en.textContent=englishName(name);el.append(en);}
-  if(name==='Patella.r'||focus==='body'||category.get(name)!=='bone'){const button=document.createElement('button');const state=name==='Patella.r'?(focus==='body'?bodyStates.get(name)||'on':patellaState):focus==='body'?bodyStates.get(name)||'on':tissueStates.get(name)||'off';button.textContent=state==='fade'?'Fade':state.toUpperCase();button.title='選択した部位のみ切替 / Selected structure only';button.addEventListener('click',()=>name==='Patella.r'?cyclePatella():focus==='body'?cycleBodyStructure(name):cycleTissue(name));el.append(button);}
+  if(name==='Patella.r'||focus==='body'||focus==='spinal'&&category.get(name)==='bone'||category.get(name)!=='bone'){const button=document.createElement('button');const state=name==='Patella.r'?(focus==='body'?bodyStates.get(name)||'on':patellaState):focus==='body'?bodyStates.get(name)||'on':focus==='spinal'&&category.get(name)==='bone'?spinalBoneStates.get(name)||boneState:tissueStates.get(name)||'off';button.textContent=state==='fade'?'Fade':state.toUpperCase();button.title='Selected structure only';button.addEventListener('click',()=>name==='Patella.r'?cyclePatella():focus==='body'?cycleBodyStructure(name):focus==='spinal'&&category.get(name)==='bone'?cycleSpinalBone(name):cycleTissue(name));el.append(button);}
   else {const label=document.createElement('small');label.textContent='Skeleton · ON';el.append(label);}
  }
  $('floatingSelection').hidden=!showFloating;positionSelection();
@@ -372,17 +511,19 @@ renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons){$('hoverPop
 renderer.domElement.addEventListener('pointerleave',()=>{$('hoverPopup').hidden=true});
 function size(){const w=host.clientWidth,h=host.clientHeight;if(w<1||h<1)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);positionSelection()}
 new ResizeObserver(size).observe(host);size();
-uiMuscleList();
+uiMuscleList(focus==='spinal');renderedMuscleListFocus=focus;
 for(const b of document.querySelectorAll('[data-bulk]'))b.addEventListener('click',()=>cycleBulk(b.dataset.bulk));
 for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>setMode(b.dataset.mode));
 for(const b of document.querySelectorAll('[data-focus]'))b.addEventListener('click',()=>setFocus(b.dataset.focus));
+for(const b of document.querySelectorAll('[data-spinal-region]'))b.addEventListener('click',()=>{spinalTissueIsolation=false;spinalTissueReturnState=null;spinalLigamentState='fade';selectedMuscleGroup.spinal=null;resetSpinalMuscleStates();spinalRegion=b.dataset.spinalRegion;breathEffort='quiet';spinalValues.flex=spinalValues.rot=spinalValues.side=0;spinalValues.breath=spinalRegion==='thorax'?50:0;motionValues=spinalValues;const nextMotion=spinalRegion==='thorax'?'breath':'flex';savedMotion.spinal=nextMotion;updateModeUI();setMotion(nextMotion);updateVisibility();frameFocus('spinal',spinalRegion);});
 for(const b of document.querySelectorAll('[data-view]'))b.addEventListener('click',()=>setView(b.dataset.view));
 for(const b of document.querySelectorAll('[data-motion]'))b.addEventListener('click',()=>setMotion(b.dataset.motion));
+for(const b of document.querySelectorAll('[data-breath-effort]'))b.addEventListener('click',()=>{breathEffort=b.dataset.breathEffort;spinalValues.breath=50;motionValues=spinalValues;updateModeUI();setMotion('breath',true);});
 $('axisToggle').addEventListener('change',updatePose);
 $('axisVisibility').addEventListener('click',()=>{$('axisToggle').checked=!$('axisToggle').checked;updatePose();});
-$('motionSlider').addEventListener('input',e=>{setPlaying(false);motionValue=+e.target.value;motionValues[motion]=motionValue;updatePose()});
+ $('motionSlider').addEventListener('input',e=>{setPlaying(false);motionValue=+e.target.value;motionValues[motion]=motionValue;updatePose()});
 $('playMotion').addEventListener('click',()=>setPlaying(!playing));
-$('resetPose').addEventListener('click',()=>{motionValues[motion]=focus==='hip'||focus==='ankle'?0:motion==='flex'?90:0;setMotion(motion)});
+$('resetPose').addEventListener('click',()=>{motionValues[motion]=focus==='spinal'&&motion==='breath'?50:focus==='hip'||focus==='ankle'||focus==='spinal'?0:motion==='flex'?90:0;setMotion(motion)});
 $('mobilePanel').addEventListener('click',()=>{$('sidebar').classList.toggle('collapsed');size()});
 if(matchMedia('(max-width:740px)').matches)$('sidebar').classList.add('collapsed');
 async function tagModelSource(name,root,data){
@@ -400,21 +541,22 @@ async function loadOne(name){const errs=[];for(const base of BASES){try{
  throw Error(`${name}.glb — ${errs.join(' / ')}`)}
 async function afterLoad(){
  // Rebuild from pristine sources so manual retries cannot accumulate rotations or duplicate meshes.
- ankleMotionCache?.dispose();ankleMotionCache=null;ankleCacheLoad=null;ankleRetinaculumFollower.clear();ankleMuscleFollower.clear();ankleLigamentFollower.clear();ankleRig.clear();poseTarget=null;modelLoaded=false;kneeModelReady=false;tissueFollower.clear();ligamentFollower.clear();meniscusFollower.clear();
+ ankleMotionCache?.dispose();ankleMotionCache=null;ankleCacheLoad=null;ankleRetinaculumFollower.clear();ankleMuscleFollower.clear();ankleLigamentFollower.clear();ankleRig.clear();spinalTissueFocus.clear();spinalArticulation.clear();spinalMuscleNames.clear();poseTarget=null;modelLoaded=false;kneeModelReady=false;tissueFollower.clear();ligamentFollower.clear();meniscusFollower.clear();
  for(const obj of registered.values())obj.removeFromParent();for(const root of liveRoots)root.removeFromParent();liveRoots.length=0;
  for(const m of originalMaterials.values())m.dispose();
  registered.clear();originalMaterials.clear();category.clear();meshInfo.clear();visibleStates.clear();skeletonBounds.clear();
  rig.hip.quaternion.identity();rig.knee.quaternion.identity();rig.patella.quaternion.identity();
  for(const [sys,source] of modelSources){const root=source.clone(true);root.traverse(o=>{if(o.isMesh)o.visible=false});scene.add(root);liveRoots.push(root);register(root,sys);}
  if(!registered.has('Femur.r')||!registered.has('Tibia.r'))throw Error('Femur.r / Tibia.r not found');
- flatten();const supplementBones=new Map();for(const [name,obj] of registered)if(/^(Tibia|Fibula|Talus|Calcaneus|Navicular bone|Cuboid bone|.*cuneiform bone|.*metatarsal bone)\.r$/.test(name))supplementBones.set(name,new BoneSurface(obj,getMeshes(name)));for(const e of createAnkleSupplements(supplementBones)){e.mesh.removeFromParent();scene.add(e.mesh);registered.set(e.name,e.mesh);category.set(e.name,'ligament');}assignMaterials();const allBones=[...registered.keys()].filter(n=>category.get(n)==='bone');fullBox=new THREE.Box3();for(const nm of allBones){const b=worldBox(nm);if(b)fullBox.union(b)}
- prepareRig();if(!ankleCalibration){const response=await fetch('config/ankle.json');if(!response.ok)throw Error('Ankle configuration unavailable');ankleCalibration=await response.json();}ankleRig.prepare({registered,parent:rig.knee,calibration:ankleCalibration});for(const [name] of ankleStaticMuscles)if(registered.has(name))ankleRig.mt.attach(registered.get(name));scene.updateMatrixWorld(true);captureJointSurfaces();ligamentFollower.prepare({getMeshes,sourceHash:modelSources.get('joints')?.userData.atlasSourceHash,bones:{femur:registered.get('Femur.r'),'Tibia.r':registered.get('Tibia.r'),'Fibula.r':registered.get('Fibula.r')}});tissueFollower.prepare({tissues,getMeshes,hipCenter:hipWorldPoint,kneeCenter:kneeWorldPoint});ankleLigamentFollower.prepare({getMeshes,registered});ankleMuscleFollower.prepare({getMeshes,registered,ligamentFollower:ankleLigamentFollower});ankleRetinaculumFollower.prepare({getMeshes,muscleFollower:ankleMuscleFollower});if(!ankleSolve){ankleMotionCache=new AnkleMotionCache(ankleLigamentFollower,ankleMuscleFollower,ankleRetinaculumFollower,{audit:new URLSearchParams(location.search).has('qa')});if(new URLSearchParams(location.search).get('focus')==='ankle')await ankleMotionCache.load();}uiBodyLists();modelLoaded=true;
+ flatten();isolateRectusAbdominis();const supplementBones=new Map();for(const [name,obj] of registered)if(/^(Tibia|Fibula|Talus|Calcaneus|Navicular bone|Cuboid bone|.*cuneiform bone|.*metatarsal bone)\.r$/.test(name))supplementBones.set(name,new BoneSurface(obj,getMeshes(name)));for(const e of createAnkleSupplements(supplementBones)){e.mesh.removeFromParent();scene.add(e.mesh);registered.set(e.name,e.mesh);category.set(e.name,'ligament');}assignMaterials();const allBones=[...registered.keys()].filter(n=>category.get(n)==='bone');fullBox=new THREE.Box3();for(const nm of allBones){const b=worldBox(nm);if(b)fullBox.union(b)}
+ prepareRig();spinalArticulation.prepare({registered,worldBox,category,getMeshes});spinalMuscleNames.clear();for(const binding of spinalArticulation.muscleBindings)spinalMuscleNames.add(binding.name);spinalTissueFocus.prepare({registered,getMeshes,worldBox,articulation:spinalArticulation,meshInfo,materialFor:name=>originalMaterials.get(name)?.clone()||new THREE.MeshStandardMaterial({color:0xe3d0b2,roughness:.83,side:THREE.DoubleSide})});if(!ankleCalibration){const response=await fetch('config/ankle.json');if(!response.ok)throw Error('Ankle configuration unavailable');ankleCalibration=await response.json();}ankleRig.prepare({registered,parent:rig.knee,calibration:ankleCalibration});for(const [name] of ankleStaticMuscles)if(registered.has(name))ankleRig.mt.attach(registered.get(name));scene.updateMatrixWorld(true);captureJointSurfaces();ligamentFollower.prepare({getMeshes,sourceHash:modelSources.get('joints')?.userData.atlasSourceHash,bones:{femur:registered.get('Femur.r'),'Tibia.r':registered.get('Tibia.r'),'Fibula.r':registered.get('Fibula.r')}});tissueFollower.prepare({tissues,getMeshes,hipCenter:hipWorldPoint,kneeCenter:kneeWorldPoint});ankleLigamentFollower.prepare({getMeshes,registered});ankleMuscleFollower.prepare({getMeshes,registered,ligamentFollower:ankleLigamentFollower});ankleRetinaculumFollower.prepare({getMeshes,muscleFollower:ankleMuscleFollower});if(!ankleSolve){ankleMotionCache=new AnkleMotionCache(ankleLigamentFollower,ankleMuscleFollower,ankleRetinaculumFollower,{audit:new URLSearchParams(location.search).has('qa')});if(new URLSearchParams(location.search).get('focus')==='ankle')await ankleMotionCache.load();}uiBodyLists();modelLoaded=true;
  for(const name of allBones){const root=registered.get(name);root.updateWorldMatrix(true,true);const box=new THREE.Box3();
   for(const mesh of getMeshes(name)){mesh.geometry.computeBoundingBox();const mb=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);box.union(mb);}
   const inv=root.matrixWorld.clone().invert();const corners=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])corners.push(new THREE.Vector3(x,y,z).applyMatrix4(inv));skeletonBounds.set(name,corners);
  }
  updateVisibility();setFocus('body');
  if(new URLSearchParams(location.search).get('focus')==='ankle'){setFocus('ankle');setMode('kinesiology');}
+  if(new URLSearchParams(location.search).get('focus')==='spinal'){setFocus('spinal');setMode('kinesiology');}
  if(boneReview||muscleReview){setFocus('knee');setMode('kinesiology');updatePose();setView('lateral');}
  $('loadOverlay').hidden=true;status('Ready');diagnostics(`Structures: ${registered.size}; bones: ${allBones.length}\nProvisional centers and axes — not calibrated.\nScrew-home and patellar tracking are illustrative.`);
 }
@@ -424,7 +566,7 @@ async function boot(){status('Loading');
  const errs=results.filter(r=>r.status==='rejected').map(r=>String(r.reason));
  if(modelSources.has('skeletal')){
   try{await afterLoad();diagnostics(got.join('\n')+'\n'+(errs.length?'Unavailable assets:\n'+errs.join('\n')+'\n':'')+$('diagnostics').textContent)}
-  catch(e){status('Initialization failed');$('loadOverlay').innerHTML='<strong>3D initialization failed</strong><small>See Diagnostics</small>';diagnostics(String(e));console.error(e)}
+  catch(e){status('Initialization failed');const overlay=$('loadOverlay'),heading=document.createElement('strong'),detail=document.createElement('small');heading.textContent='3D initialization failed';detail.textContent=String(e?.stack||e);detail.style.cssText='max-width:min(90vw,720px);max-height:45vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left';overlay.replaceChildren(heading,detail);diagnostics(String(e?.stack||e));console.error(e)}
  }else{
   status('Load failed');$('loadOverlay').innerHTML='<strong>Bone models unavailable</strong><small>See Diagnostics or load GLB files</small>';
   diagnostics(errs.join('\n')||'Femur.r / Tibia.r not found');
@@ -434,7 +576,7 @@ $('manualFiles').addEventListener('change',async e=>{try{for(const f of e.target
 let lastTick=performance.now();
 function tick(now=performance.now()){const frameStarted=performance.now();requestAnimationFrame(tick);const dt=Math.min((now-lastTick)/1000,.05);lastTick=now;
  const advancing=playing&&!modeTransition&&mode==='kinesiology'&&focus!=='body'&&modelLoaded;
- if(advancing){const slider=$('motionSlider'),next=advancePlayback(motionValue,playDirection,dt,+slider.min,+slider.max,focus==='ankle'?12:focus==='hip'?42:playbackSpeed[motion]);motionValue=next.value;playDirection=next.direction;motionValues[motion]=motionValue;slider.value=motionValue;updatePose();}
+  if(advancing){const slider=$('motionSlider'),next=advancePlayback(motionValue,playDirection,dt,+slider.min,+slider.max,focus==='ankle'?12:focus==='hip'?42:focus==='spinal'?18:playbackSpeed[motion]);motionValue=next.value;playDirection=next.direction;motionValues[motion]=motionValue;slider.value=motionValue;updatePose();}
  if(poseTarget){const before=kneeObservation();const t=1-Math.exp(-dt*10);rig.hip.quaternion.slerp(poseTarget.hip,t);
   // Interpolate angles, then re-evaluate the coupled path; never interpolate
   // translations independently of rotation or show a target axis on a lagging bone.
@@ -451,7 +593,7 @@ function tick(now=performance.now()){const frameStarted=performance.now();reques
   if(modelLoaded&&focus==='knee'){const delta=kneeObservation().sub(before);camera.position.add(delta);controls.target.add(delta);}
   if(modeTransition&&rig.hip.quaternion.angleTo(poseTarget.hip)<.001&&rig.knee.quaternion.angleTo(poseTarget.knee)<.001&&rig.knee.position.distanceTo(poseTarget.kneePosition)<.00001)modeTransition=false;
  }
- ankleRig.update(dt,focus==='ankle',$('axisToggle').checked);scene.updateMatrixWorld(true);ligamentFollower.update();ankleLigamentFollower.cues=ankleTensionCues(ankleRig.kind,ankleRig.value,focus==='ankle'&&mode==='kinesiology',ankleRig.stAxis);if(ankleSolve&&!ankleBakeBusy)ankleLigamentFollower.update(dt);if(focus!=='ankle')ankleMuscleFollower.update(false);tissueFollower.update(rig.hip.quaternion,rig.knee.quaternion,now,{excludeNames:focus==='ankle'?ankleMuscleNames:null,kneeActive:renderedMeniscusActive,flexion:renderedAngles.flex,translation:rig.knee.position.clone().sub(kneeBasePosition),patellaRotation:rig.patella.quaternion,patellaTranslation:rig.patella.position.clone().sub(patellaBasePosition)});const ankleStarted=performance.now();if(focus==='ankle'&&ankleMotionCache)ankleMotionCache.update(ankleRig.kind,ankleRig.value);if(focus==='ankle'&&ankleSolve&&!ankleBakeBusy){ankleMuscleFollower.forcedTendonNames=ankleRetinaculumFollower.requiredTendons();ankleMuscleFollower.update(true);}if(ankleSolve&&!ankleBakeBusy||focus!=='ankle')ankleRetinaculumFollower.update(focus==='ankle');if(focus!=='ankle'&&ankleMotionCache)ankleMotionCache.reset();ankleFrameMs=performance.now()-ankleStarted;updateMusclePresentation(now);controls.update();scene.updateMatrixWorld(true);updateLigamentPresentation(now);fadeLeftSkeleton();renderer.render(scene,camera);ankleTotalFrameMs=performance.now()-frameStarted;
+ ankleRig.update(dt,focus==='ankle',$('axisToggle').checked);scene.updateMatrixWorld(true);ligamentFollower.update();ankleLigamentFollower.cues=ankleTensionCues(ankleRig.kind,ankleRig.value,focus==='ankle'&&mode==='kinesiology',ankleRig.stAxis);if(ankleSolve&&!ankleBakeBusy)ankleLigamentFollower.update(dt);if(focus!=='ankle')ankleMuscleFollower.update(false);tissueFollower.update(rig.hip.quaternion,rig.knee.quaternion,now,{excludeNames:focus==='ankle'?ankleMuscleNames:focus==='spinal'?spinalMuscleNames:null,kneeActive:renderedMeniscusActive,flexion:renderedAngles.flex,translation:rig.knee.position.clone().sub(kneeBasePosition),patellaRotation:rig.patella.quaternion,patellaTranslation:rig.patella.position.clone().sub(patellaBasePosition)});const ankleStarted=performance.now();if(focus==='ankle'&&ankleMotionCache)ankleMotionCache.update(ankleRig.kind,ankleRig.value);if(focus==='ankle'&&ankleSolve&&!ankleBakeBusy){ankleMuscleFollower.forcedTendonNames=ankleRetinaculumFollower.requiredTendons();ankleMuscleFollower.update(true);}if(ankleSolve&&!ankleBakeBusy||focus!=='ankle')ankleRetinaculumFollower.update(focus==='ankle');if(focus!=='ankle'&&ankleMotionCache)ankleMotionCache.reset();ankleFrameMs=performance.now()-ankleStarted;updateMusclePresentation(now);controls.update();scene.updateMatrixWorld(true);updateLigamentPresentation(now);fadeLeftSkeleton();renderer.render(scene,camera);ankleTotalFrameMs=performance.now()-frameStarted;
 }tick();boot();
 // Read-only snapshots use ?qa; offline geometry generation uses ?ankle-solve.
 if(new URLSearchParams(location.search).has('qa'))window.atlasAnkleStateQA=()=>({...ankleRig.snapshot(),ligamentSettling:!!ankleLigamentFollower.settling,retinaculumSettling:!!ankleMotionCache?.retAsync?.pendingWork,retinaculumError:ankleMotionCache?.retAsync?.error});
@@ -495,6 +637,15 @@ function updateLigamentPresentation(now){
  }
 }
 if(new URLSearchParams(location.search).has('qa'))window.atlasPresentationQA=()=>({boneState,scores:ligamentEngagement(renderedAngles),materials:Object.fromEntries(Object.keys(kneeLigamentBones).map(name=>{const m=originalMaterials.get(name);return [name,{opacity:m?.opacity,color:m?.color.toArray(),glow:m?.emissiveIntensity,visible:getMeshes(name).some(mesh=>mesh.visible)}];}))});
+if(new URLSearchParams(location.search).has('qa'))window.atlasSpinalTrackingQA=()=>{const rows=[];for(const binding of spinalArticulation.muscleBindings){const a=binding.geometry.getAttribute('position');if(!a)continue;let total=0,max=0,n=0,attachmentError=0,worstAttachment='';const step=Math.max(1,Math.floor(a.count/160)),p=new THREE.Vector3(),rest=new THREE.Vector3(),expected=new THREE.Vector3();for(let i=0;i<a.count;i+=step){p.fromBufferAttribute(a,i).applyMatrix4(binding.mesh.matrixWorld);const d=p.distanceTo(rest.fromArray(binding.restWorld,i*3));total+=d;max=Math.max(max,d);n++;}for(let j=0;j<binding.attachmentPoints.length;j++){let closest=0,best=Infinity;for(let i=0;i<a.count;i++){const d=rest.fromArray(binding.restWorld,i*3).distanceToSquared(binding.attachmentPoints[j]);if(d<best){best=d;closest=i;}}const anchor=binding.anchors[j];expected.copy(binding.boneAttachmentPoints[j]).applyMatrix4(anchor.delta);p.fromBufferAttribute(a,closest).applyMatrix4(binding.mesh.matrixWorld);const gap=p.distanceTo(expected);if(gap>attachmentError){attachmentError=gap;worstAttachment=anchor.level;}}rows.push({name:binding.name,visible:binding.mesh.visible,samples:n,meanWorldDisplacement:total/Math.max(n,1),maxWorldDisplacement:max,maxAttachmentError:attachmentError,worstAttachment,pinRadius:binding.pinRadius});}return {ready:spinalArticulation.ready,bindingMeshes:rows.length,muscles:[...new Set(rows.map(x=>x.name))].length,rows};};
+// Report displacement of the actual, uniquely pinned endpoint relative to
+// its own bone-following trajectory. Distance to a bone's surface at runtime
+// includes any pre-existing model gap and is not a tracking-error metric.
+if(new URLSearchParams(location.search).has('qa'))window.atlasSpinalTrackingQA=()=>{scene.updateMatrixWorld(true);const rows=[];for(const b of spinalArticulation.muscleBindings){const a=b.geometry.getAttribute('position');if(!a)continue;let total=0,max=0,n=0,maxDrift=0,meanContactGap=0,samples=0;const p=new THREE.Vector3(),rest=new THREE.Vector3(),expected=new THREE.Vector3();const step=Math.max(1,Math.floor(a.count/160));for(let i=0;i<a.count;i+=step){p.fromBufferAttribute(a,i).applyMatrix4(b.mesh.matrixWorld);const d=p.distanceTo(rest.fromArray(b.restWorld,i*3));total+=d;max=Math.max(max,d);n++;}for(let j=0;j<b.anchors.length;j++){const i=b.attachmentVertices?.[j]??-1;if(i<0)continue;const anchor=b.anchors[j];p.fromBufferAttribute(a,i).applyMatrix4(b.mesh.matrixWorld);expected.fromArray(b.restWorld,i*3).applyMatrix4(anchor.delta);maxDrift=Math.max(maxDrift,p.distanceTo(expected));rest.fromArray(b.restWorld,i*3);meanContactGap+=rest.distanceTo(b.boneAttachmentPoints[j]);samples++;}rows.push({name:b.name,mesh:b.mesh.uuid,visible:b.mesh.visible,meanWorldDisplacement:total/Math.max(n,1),maxWorldDisplacement:max,attachmentTrackingError:maxDrift,meanRestContactGap:meanContactGap/Math.max(samples,1),attachmentSamples:samples});}return {ready:spinalArticulation.ready,bindingMeshes:rows.length,muscles:[...new Set(rows.map(x=>x.name))].length,rows};};
+ if(new URLSearchParams(location.search).has('qa'))window.atlasSpinalAttachmentQA=()=>{scene.updateMatrixWorld(true);return spinalArticulation.muscleBindings.map(binding=>({name:binding.name,mesh:binding.mesh.name,anchors:binding.anchors.map((anchor,j)=>{const vertex=binding.attachmentVertices?.[j]??-1;if(vertex<0)return {level:anchor.level,vertex};const current=binding.geometry.getAttribute('position'),actual=new THREE.Vector3().fromBufferAttribute(current,vertex).applyMatrix4(binding.mesh.matrixWorld),expected=new THREE.Vector3().fromArray(binding.restWorld,vertex*3).applyMatrix4(anchor.delta),rest=new THREE.Vector3().fromArray(binding.restWorld,vertex*3),restTarget=binding.attachmentPoints[j].clone(),weights=[];for(let k=0;k<binding.influences;k++)weights.push({level:binding.anchors[binding.indices[vertex*binding.influences+k]]?.level,weight:binding.weights[vertex*binding.influences+k]});return {level:anchor.level,vertex,restGap:rest.distanceTo(restTarget),boneGap:restTarget.distanceTo(binding.boneAttachmentPoints[j]),motionGap:actual.distanceTo(expected),weights};})}));};
+if(new URLSearchParams(location.search).has('qa'))window.atlasSpinalBindingQA=()=>{scene.updateMatrixWorld(true);return spinalArticulation.muscleBindings.filter(b=>/Rectus abdominis|External abdominal oblique/.test(b.name)).map(b=>({name:b.name,mesh:b.mesh.uuid,anchors:b.anchors.map((anchor,j)=>{const vertex=b.pinnedVertices?.[j]??-1;if(vertex<0)return {level:anchor.level,vertex};const p=new THREE.Vector3().fromArray(b.restWorld,vertex*3),restBone=b.boneAttachmentPoints[j],restTarget=b.attachmentPoints[j],expected=restBone.clone().applyMatrix4(anchor.delta),rendered=new THREE.Vector3().fromBufferAttribute(b.geometry.getAttribute('position'),vertex).applyMatrix4(b.mesh.matrixWorld),sum=new THREE.Vector3(),w=[];for(let k=0;k<b.influences;k++){const weight=b.weights[vertex*b.influences+k],index=b.indices[vertex*b.influences+k];w.push([index,weight]);if(weight)sum.add(new THREE.Vector3().copy(p).applyMatrix4(b.anchors[index].delta).multiplyScalar(weight));}return {level:anchor.level,vertex,weightRows:w,restSurfaceGap:restBone.distanceTo(restTarget),attachmentDrift:rendered.distanceTo(expected),rendered:rendered.toArray()};})}));};
+if(new URLSearchParams(location.search).has('qa'))window.atlasSpinalBindingDetailsQA=(query='')=>{scene.updateMatrixWorld(true);return spinalArticulation.muscleBindings.filter(b=>!query||b.name.toLowerCase().includes(query.toLowerCase())).map(b=>{const box=new THREE.Box3(),p=new THREE.Vector3();for(let i=0;i<b.restWorld.length;i+=3)box.expandByPoint(p.fromArray(b.restWorld,i));return {name:b.name,mesh:b.mesh.uuid,vertices:b.restWorld.length/3,bounds:{min:box.min.toArray(),max:box.max.toArray()},anchors:b.anchors.map((a,j)=>({level:a.level,side:a.side,contactGap:b.attachmentPoints[j].distanceTo(b.boneAttachmentPoints[j]),contact:b.attachmentPoints[j].toArray(),bone:b.boneAttachmentPoints[j].toArray(),vertex:b.attachmentVertices[j]}))};});};
+ if(new URLSearchParams(location.search).has('qa'))window.atlasSpinalAttachmentAuditQA=()=>{scene.updateMatrixWorld(true);const rows=[];for(const b of spinalArticulation.muscleBindings){const a=b.geometry.getAttribute('position'),p=new THREE.Vector3(),rest=new THREE.Vector3(),expected=new THREE.Vector3();for(let j=0;j<b.anchors.length;j++){const i=b.attachmentVertices?.[j]??-1;if(i<0)continue;rest.fromArray(b.restWorld,i*3);const restGap=rest.distanceTo(b.attachmentPoints[j]);if(restGap>.02)continue;const anchor=b.anchors[j];expected.copy(rest).applyMatrix4(anchor.delta);p.fromBufferAttribute(a,i).applyMatrix4(b.mesh.matrixWorld);rows.push({name:b.name,level:anchor.level,restGap,motionGap:p.distanceTo(expected)});}}return rows;};
 
 function updateMusclePresentation(now){
  for(const [name,,kind] of tissues){const hipLig=!!hipLigamentColors[name];if(kind!=='muscle'&&!hipLig)continue;const mat=originalMaterials.get(name);if(!mat)continue;const state=visibleStates.get(name),base=new THREE.Color(muscleColors[name]||hipLigamentColors[name]);let action=0,glow=0;

@@ -25,7 +25,7 @@
 
 .inlineActions{justify-content:flex-start;gap:8px}.inlineActions #resetPose{margin-right:auto}
 
-.motionKinds button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0}.motionKinds button span,.motionKinds button small{white-space:nowrap}.motionKinds button small{font-size:9px;font-weight:400;color:#afc7dd}.displayControls button{min-height:30px}.inlineActions #resetPose{margin-right:0}
+#breathEffortToggle{grid-template-columns:repeat(2,minmax(0,1fr))}.motionKinds button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0}.motionKinds button span,.motionKinds button small{white-space:nowrap}.motionKinds button small{font-size:9px;font-weight:400;color:#afc7dd}.displayControls button{min-height:30px}.inlineActions #resetPose{margin-right:0}
 
 @media(min-width:741px) and (max-height:850px){.group{padding:4px 0}.motionKinds button{gap:1px;padding:4px 3px}.displayControls button{min-height:24px}}
 
@@ -37,6 +37,17 @@
 }
 
 .muscleGroups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-bottom:4px}.muscleGroups button{font-size:11px;padding:3px 2px}.sidebar[data-joint=hip] .muscleGroups{grid-template-columns:repeat(6,minmax(0,1fr))}
+.sidebar[data-joint=spinal] .muscleGroups[data-layout=spinal-single]{grid-template-columns:minmax(0,1fr)}
+.sidebar[data-joint=spinal] .muscleGroups[data-layout=spinal-pair]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sidebar[data-joint=spinal] #muscleGroups[data-layout^=spinal]{display:flex;flex-direction:column;gap:4px}
+.spinalMuscleGroupSection{min-width:0;padding-top:4px;border-top:1px solid #29415a}
+.spinalMuscleGroupHeading{margin:0 0 3px;color:#9eb9d1;font-size:10px;font-weight:600;line-height:1.2;letter-spacing:.025em}
+.spinalMuscleGroupButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.spinalMuscleGroupButtons[data-count="1"]{grid-template-columns:minmax(0,1fr)}
+.sidebar[data-joint=spinal] #muscleList>.spinalAnatomicalMuscleGroup{grid-column:1/-1;min-width:0;margin-top:5px;padding-top:5px;border-top:1px solid #29415a}
+.spinalAnatomicalMuscleHeading{margin:0 0 4px;color:#a9c9e9;font-size:11px;font-weight:700;line-height:1.25}
+.spinalAnatomicalMuscleGroup .tissueList{gap:3px}
+.spinalAnatomicalMuscleGroup .tissueList button{min-height:27px}
 #sidebar details:has(>#selectedStructure){display:none}
 
 .angleLabels{display:grid;grid-template-columns:minmax(0,1fr) 116px minmax(0,1fr);gap:4px;min-height:32px}.angleLabels>span{white-space:nowrap}.angleLabels>span:last-child{text-align:right}.angleLabels strong{display:block;width:116px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.4;padding-right:12px}
@@ -66,9 +77,16 @@
 
 .creditsPage .topbar{flex-wrap:wrap;gap:8px}.creditsPage .brand{max-width:100%}.creditsPage .topbar>a{color:#a9c9e9;font-size:12px}
 
-/* Four Focus choices keep the existing single-row layout in every joint. */
-.choicegrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* Five Focus choices stay on one compact row. */
+.choicegrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.choicegrid button{min-width:0;padding-left:3px;padding-right:3px;font-size:11px}
 .sidebar[data-joint="ankle"] .motionKinds{grid-template-columns:repeat(2,minmax(0,1fr))}
+#spinalRegionSelector{margin-bottom:7px}
+#spinalRegionSelector button{min-height:38px;padding:5px 3px}
+#spinalRegionSelector button small{white-space:normal;text-align:center;line-height:1.15}
+.spinalTissueControl{margin-top:7px}
+/* The ligament ON action enters its focused teaching view; signal this on the button only. */
+#spinalDisplay [data-spinal-tissue="ligament"][data-display-state="on"]{background:#51452d;border-color:#98804a;color:#f0d99b}
 
 /* Shared disclosure headers keep bulk controls visible without another row. */
 summary.structureHeading{display:list-item;list-style-position:inside;cursor:pointer;min-height:24px}

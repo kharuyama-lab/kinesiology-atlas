@@ -18,7 +18,7 @@ export const ankleMuscles=[
  ['Flexor hallucis longus.r','長母趾屈筋','First metatarsal bone.r',0x8e92b7]
 ];
 export const ankleMuscleNames=new Set(ankleMuscles.map(([name])=>name));
-export const ankleMuscleColors=Object.fromEntries(ankleMuscles.map(([name,,,color])=>[name,color]));
+export const ankleMuscleColors=Object.fromEntries(ankleMuscles.filter(([name])=>!/tendon/i.test(name)).map(([name,,,color])=>[name,color]));
 export const ankleCalf=name=>/gastrocnemius|Soleus|Plantaris|Calcaneal tendon/.test(name);
 
 // Original intrinsic muscles: no active contraction or toe articulation.
