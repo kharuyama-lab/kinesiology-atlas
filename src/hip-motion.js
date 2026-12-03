@@ -36,7 +36,7 @@ const names={
  "gemInf": "Inferior gemellus muscle.r"
 };
 export const hipActions=Object.fromEntries(Object.entries(names).map(([key,name])=>[name,actions[key]]));
-export function hipPose(kind,value,side){const p={flex:0,abd:0,rot:0};p[kind]=value;return new Quaternion().setFromAxisAngle(new Vector3(1,0,0),-p.flex*Math.PI/180).multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),-side*p.abd*Math.PI/180)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),-side*p.rot*Math.PI/180));}
+export function hipPose(kind,value,side){const p={flex:0,abd:0,rot:0};p[kind]=value;return new Quaternion().setFromAxisAngle(new Vector3(1,0,0),-p.flex*Math.PI/180).multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),side*p.abd*Math.PI/180)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),side*p.rot*Math.PI/180));}
 export function hipMuscleAction(name,kind,value){const limit=kind==='flex'?(value<0?20:80):kind==='abd'?(value<0?25:45):45;return Math.max(-1,Math.min(1,(hipActions[name]?.[kind]||0)*Math.max(-1,Math.min(1,value/limit))));}
 export function hipLigamentScore(name,kind,value){const table={'Transverse part of iliofemoral ligament.r':{ext:1,abd:0,add:2,er:1,ir:0},'Descending part of iliofemoral ligament.r':{ext:2,abd:1,add:1,er:1,ir:0},'Pubofemoral ligament.r':{ext:1,abd:2,add:0,er:1,ir:0},'Ischiofemoral ligament.r':{ext:1,abd:1,add:0,er:0,ir:1}};const dir=kind==='flex'?'ext':kind==='abd'?(value<0?'add':'abd'):(value<0?'ir':'er');if(kind==='flex'&&value>=0)return 0;const limit={ext:20,abd:45,add:25,er:45,ir:45}[dir];return (table[name]?.[dir]||0)*Math.min(1,Math.abs(value)/limit)/2;}
 

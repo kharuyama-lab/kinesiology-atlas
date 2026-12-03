@@ -75,6 +75,32 @@ const bodyTendonsAndAponeuroses=[
  ['Plantar aponeurosis.r','足底腱膜','aponeurosis','body'],
  ['Tendinous arch of levator ani.r','肛門挙筋腱弓','aponeurosis','body']
 ];
+// Upper-limb Mode 1 inventory. Model names are taken from muscular.glb; the
+// four focus tags intentionally overlap at shared joints and muscle origins.
+const upperLimbMuscles=[
+ ['Rhomboid major muscle','大菱形筋','scapularGirdle spinal'],['Rhomboid minor muscle','小菱形筋','scapularGirdle spinal'],['Latissimus dorsi muscle','広背筋','scapularGirdle shoulder spinal'],
+ ['Ascending part of trapezius muscle','僧帽筋・上行部','scapularGirdle spinal'],['Transverse part of trapezius muscle','僧帽筋・横行部','scapularGirdle spinal'],['Descending part of trapezius muscle','僧帽筋・下行部','scapularGirdle spinal'],
+ ['Serratus anterior muscle','前鋸筋','scapularGirdle spinal'],['Subclavius muscle','鎖骨下筋','scapularGirdle'],['Levator scapulae','肩甲挙筋','scapularGirdle body'],
+ ['Acromial part of deltoid muscle','三角筋・肩峰部','scapularGirdle shoulder'],['Clavicular part of deltoid muscle','三角筋・鎖骨部','scapularGirdle shoulder'],['Scapular spinal part of deltoid muscle','三角筋・肩甲棘部','scapularGirdle shoulder'],
+ ['Supraspinatus muscle','棘上筋','scapularGirdle shoulder'],['Infraspinatus muscle','棘下筋','scapularGirdle shoulder'],['Subscapularis muscle','肩甲下筋','scapularGirdle shoulder'],['Teres minor muscle','小円筋','scapularGirdle shoulder'],['Teres major muscle','大円筋','scapularGirdle shoulder'],
+ ['Clavicular head of pectoralis major muscle','大胸筋・鎖骨部','shoulder'],['Sternocostal head of pectoralis major muscle','大胸筋・胸肋部','shoulder'],['(Abdominal part of pectoralis major muscle)','大胸筋・腹部','shoulder'],['Pectoralis minor muscle','小胸筋','scapularGirdle shoulder'],
+ ['Long head of biceps brachii','上腕二頭筋・長頭','scapularGirdle shoulder elbow'],['Short head of biceps brachii','上腕二頭筋・短頭','scapularGirdle shoulder elbow'],['Coracobrachialis muscle','烏口腕筋','scapularGirdle shoulder'],
+ ['Brachialis muscle','上腕筋','elbow'],['Lateral head of triceps brachii','上腕三頭筋・外側頭','shoulder elbow'],['Long head of triceps brachii','上腕三頭筋・長頭','scapularGirdle shoulder elbow'],['Medial head of triceps brachii','上腕三頭筋・内側頭','elbow'],['Anconeus muscle','肘筋','elbow'],['Brachioradialis muscle','腕橈骨筋','elbow wristHand'],
+ ['Deep head of pronator teres','円回内筋・深頭','elbow wristHand'],['Superficial head of pronator teres','円回内筋・浅頭','elbow wristHand'],['Pronator quadratus','方形回内筋','elbow wristHand'],['Supinator','回外筋','elbow wristHand'],
+ ['Flexor carpi radialis','橈側手根屈筋','elbow wristHand'],['Humeral head of flexor carpi ulnaris','尺側手根屈筋・上腕頭','elbow wristHand'],['Ulnar head of flexor carpi ulnaris','尺側手根屈筋・尺骨頭','elbow wristHand'],['Palmaris longus muscle','長掌筋','elbow wristHand'],
+ ['Extensor carpi radialis longus','長橈側手根伸筋','elbow wristHand'],['Extensor carpi radialis brevis','短橈側手根伸筋','elbow wristHand'],['Humeral head of extensor carpi ulnaris','尺側手根伸筋・上腕頭','elbow wristHand'],['Ulnar head of extensor carpi ulnaris','尺側手根伸筋・尺骨頭','elbow wristHand'],
+ ['Humero-ulnar head of flexor digitorum superficialis','浅指屈筋・上腕尺骨頭','elbow wristHand'],['Radial head of flexor digitorum superficialis','浅指屈筋・橈骨頭','elbow wristHand'],['Flexor digitorum profundus','深指屈筋','wristHand'],['Flexor pollicis longus','長母指屈筋','wristHand'],['Extensor digitorum','総指伸筋','elbow wristHand'],['Extensor indicis','示指伸筋','wristHand'],['Extensor digiti minimi','小指伸筋','wristHand'],['Extensor pollicis longus','長母指伸筋','wristHand'],['Extensor pollicis brevis','短母指伸筋','wristHand'],['Abductor pollicis longus','長母指外転筋','wristHand'],
+ ['Abductor pollicis brevis','短母指外転筋','wristHand'],['Abductor digiti minimi of hand','小指外転筋','wristHand'],['Opponens pollicis muscle','母指対立筋','wristHand'],['Deep head of flexor pollicis brevis','短母指屈筋・深頭','wristHand'],['Superficial head of flexor pollicis brevis','短母指屈筋・浅頭','wristHand'],['Oblique head of adductor pollicis','母指内転筋・斜頭','wristHand'],['Transverse head of adductor pollicis','母指内転筋・横頭','wristHand'],['Opponens digiti minimi muscle of hand','小指対立筋','wristHand'],['Flexor digiti minimi of hand','小指屈筋','wristHand'],['Dorsal interossei muscles of hand','背側骨間筋','wristHand'],['Palmar interossei muscles','掌側骨間筋','wristHand'],['Lumbrical muscles of hand','虫様筋','wristHand']
+];
+const upperLimbTissues=upperLimbMuscles.map(([base,jp,focus])=>[`${base}.r`,`${jp}（右）`,'muscle',focus]);
+const upperLimbLigaments=[
+ ['Acromioclavicular ligament.r','肩鎖靭帯','scapularGirdle'],['Conoid ligament.r','円錐靭帯','scapularGirdle'],['Trapezoid ligament.r','菱形靭帯','scapularGirdle'],
+ ['Anterior sternoclavicular ligament.r','前胸鎖靭帯','scapularGirdle'],['Posterior sternoclavicular ligament.r','後胸鎖靭帯','scapularGirdle'],['Interclavicular ligament.r','鎖骨間靭帯','scapularGirdle'],
+ ['Coracohumeral ligament.r','烏口上腕靭帯','shoulder'],['Superior glenohumeral ligament.r','上関節上腕靭帯','shoulder'],['Middle glenohumeral ligament.r','中関節上腕靭帯','shoulder'],['Inferior glenohumeral ligament.r','下関節上腕靭帯','shoulder'],['Transverse humeral ligament.r','上腕横靭帯','shoulder'],
+ ['Annular ligament of radius.r','橈骨輪状靭帯','elbow'],['Radial collateral ligament.r','橈側側副靭帯','elbow'],['Ulnar collateral ligament.r','尺側側副靭帯','elbow'],
+ ['Palmar radio-ulnar ligament.r','掌側橈尺靭帯','wristHand'],['Dorsal radiocarpal ligament.r','背側橈骨手根靭帯','wristHand'],['Radial collateral ligament of wrist joint.r','橈側手根側副靭帯','wristHand'],['Ulnar collateral ligament of wrist joint.r','尺側手根側副靭帯','wristHand'],
+ ['Radiate carpal ligament.r','手根骨間放射状靭帯','wristHand'],['Radioscaphocapitate ligament.r','橈舟有頭骨靭帯','wristHand'],['Ulnolunate ligament.r','尺月状骨靭帯','wristHand'],['Ulnotriquetral ligament.r','尺三角骨靭帯','wristHand'],['Ulnocapitate ligament.r','尺有頭骨靭帯','wristHand'],['Pisotriquetral ligament.r','豆状三角骨靭帯','wristHand']
+].map(([name,jp,focus])=>[name,jp,'ligament',focus]);
 const ankleTendonSheaths=[
  ['Tendon sheath of extensor digitorum longus.r','長趾伸筋腱鞘','tendonSheath','ankle'],
  ['Tendon sheath of tibialis anterior.r','前脛骨筋腱鞘','tendonSheath','ankle'],
@@ -138,12 +164,13 @@ export const tissues = [
  ...pairedSpinalMuscles(spinalGirdleMuscles),
  ...pairedSpinalMuscles(spinalTrunkMuscles),
  ...pairedSpinalMuscles(spinalAdditionalMuscles),
- ["Levator scapulae.l","肩甲挙筋（左）","muscle","body"],["Levator scapulae.r","肩甲挙筋（右）","muscle","body"],
  ...spinalPelvicLigaments,
  ...pairedSpinalFascia(spinalFascia),
  ...ankleTendonSheaths,
  ...bodyTendonSheaths,
  ...bodyTendonsAndAponeuroses,
+ ...upperLimbTissues,
+ ...upperLimbLigaments,
  ...bodyFascia,
  ...ankleLigaments.map(([name,jp])=>[name,jp,'ligament','ankle']),
  ...ankleRetinacula.map(([name,jp])=>[name,jp,'ligament','ankle']),

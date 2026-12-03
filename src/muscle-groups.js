@@ -1,16 +1,48 @@
 import {hipMuscleGroups} from './hip-motion.js';
 const knee={flex:{label:'屈曲',names:['Long head of biceps femoris.r','Short head of biceps femoris.r','Semitendinosus muscle.r','Semimembranosus muscle.r','Sartorius muscle.r','Gracilis muscle.r','Popliteus muscle.r','Medial head of gastrocnemius.r','Lateral head of gastrocnemius.r','Calcaneal tendon.r']},ext:{label:'伸展',names:['Rectus femoris muscle.r','Vastus medialis muscle.r','Vastus lateralis muscle.r','Vastus intermedius muscle.r']},ir:{label:'内旋',names:['Semitendinosus muscle.r','Semimembranosus muscle.r','Sartorius muscle.r','Gracilis muscle.r','Popliteus muscle.r']},er:{label:'外旋',names:['Long head of biceps femoris.r','Short head of biceps femoris.r']}};
 const ankle={
- dorsiflex:{label:'背屈筋群',title:'背屈 / Dorsiflexion',names:['Tibialis anterior muscle.r','Extensor hallucis longus.r','Extensor digitorum longus.r','Tendon of extensor digitorum longus.r','Fibularis tertius muscle.r']},
+ dorsiflex:{label:'背屈筋群',title:'背屈 / Dorsiflexion',names:['Tibialis anterior muscle.r','Extensor hallucis longus.r','Extensor digitorum longus.r','Fibularis tertius muscle.r']},
  plantarflex:{label:'底屈筋群',title:'底屈 / Plantarflexion',names:['Medial head of gastrocnemius.r','Lateral head of gastrocnemius.r','Soleus muscle.r','Plantaris muscle.r','Calcaneal tendon.r','Tibialis posterior muscle.r','Fibularis longus muscle.r','Fibularis brevis muscle.r','Flexor hallucis longus.r','Flexor digitorum longus.r']},
- pronation:{label:'回内筋群',title:'回内筋群（外転・外返し） / Pronation',names:['Fibularis longus muscle.r','Fibularis brevis muscle.r','Fibularis tertius muscle.r','Extensor digitorum longus.r','Tendon of extensor digitorum longus.r']},
+ pronation:{label:'回内筋群',title:'回内筋群（外転・外返し） / Pronation',names:['Fibularis longus muscle.r','Fibularis brevis muscle.r','Fibularis tertius muscle.r','Extensor digitorum longus.r']},
  supination:{label:'回外筋群',title:'回外筋群（内転・内返し） / Supination',names:['Tibialis anterior muscle.r','Tibialis posterior muscle.r','Flexor hallucis longus.r','Flexor digitorum longus.r','Extensor hallucis longus.r']}
+};
+const upperLimb={
+ scapularGirdle:{
+  elevation:{label:'挙上',title:'肩甲骨挙上 / Scapular elevation',names:['Descending part of trapezius muscle.r','Levator scapulae.r']},
+  depression:{label:'下制',title:'肩甲骨下制 / Scapular depression',names:['Ascending part of trapezius muscle.r','Pectoralis minor muscle.r','Latissimus dorsi muscle.r']},
+  protraction:{label:'外転',title:'肩甲骨外転 / Scapular protraction',names:['Serratus anterior muscle.r','Pectoralis minor muscle.r']},
+  retraction:{label:'内転',title:'肩甲骨内転 / Scapular retraction',names:['Rhomboid major muscle.r','Rhomboid minor muscle.r','Transverse part of trapezius muscle.r']},
+  upwardRotation:{label:'上方回旋',title:'肩甲骨上方回旋 / Scapular upward rotation',names:['Ascending part of trapezius muscle.r','Descending part of trapezius muscle.r','Serratus anterior muscle.r']},
+  downwardRotation:{label:'下方回旋',title:'肩甲骨下方回旋 / Scapular downward rotation',names:['Rhomboid major muscle.r','Rhomboid minor muscle.r','Levator scapulae.r','Pectoralis minor muscle.r']}
+ },
+ shoulder:{
+  flex:{label:'屈曲',title:'肩関節屈曲 / Shoulder flexion',names:['Clavicular part of deltoid muscle.r','Clavicular head of pectoralis major muscle.r','Coracobrachialis muscle.r','Long head of biceps brachii.r','Short head of biceps brachii.r']},
+  ext:{label:'伸展',title:'肩関節伸展 / Shoulder extension',names:['Scapular spinal part of deltoid muscle.r','Latissimus dorsi muscle.r','Teres major muscle.r','Long head of triceps brachii.r']},
+  abd:{label:'外転',title:'肩関節外転 / Shoulder abduction',names:['Acromial part of deltoid muscle.r','Supraspinatus muscle.r']},
+  add:{label:'内転',title:'肩関節内転 / Shoulder adduction',names:['Clavicular head of pectoralis major muscle.r','Sternocostal head of pectoralis major muscle.r','Latissimus dorsi muscle.r','Teres major muscle.r']},
+  er:{label:'外旋',title:'肩関節外旋 / Shoulder external rotation',names:['Infraspinatus muscle.r','Teres minor muscle.r']},
+  ir:{label:'内旋',title:'肩関節内旋 / Shoulder internal rotation',names:['Subscapularis muscle.r','Clavicular head of pectoralis major muscle.r','Sternocostal head of pectoralis major muscle.r','Latissimus dorsi muscle.r','Teres major muscle.r']}
+ },
+ elbow:{
+  flex:{label:'屈曲',title:'肘関節屈曲 / Elbow flexion',names:['Long head of biceps brachii.r','Short head of biceps brachii.r','Brachialis muscle.r','Brachioradialis muscle.r']},
+  ext:{label:'伸展',title:'肘関節伸展 / Elbow extension',names:['Long head of triceps brachii.r','Lateral head of triceps brachii.r','Medial head of triceps brachii.r','Anconeus muscle.r']},
+  pronation:{label:'回内',title:'前腕回内 / Forearm pronation',names:['Deep head of pronator teres.r','Superficial head of pronator teres.r','Pronator quadratus.r']},
+  supination:{label:'回外',title:'前腕回外 / Forearm supination',names:['Supinator.r','Long head of biceps brachii.r','Short head of biceps brachii.r']}
+ },
+ wristHand:{
+  wristFlex:{label:'手関節屈曲',title:'手関節屈曲 / Wrist flexion',names:['Flexor carpi radialis.r','Humeral head of flexor carpi ulnaris.r','Ulnar head of flexor carpi ulnaris.r','Palmaris longus muscle.r']},
+  wristExt:{label:'手関節伸展',title:'手関節伸展 / Wrist extension',names:['Extensor carpi radialis longus.r','Extensor carpi radialis brevis.r','Humeral head of extensor carpi ulnaris.r','Ulnar head of extensor carpi ulnaris.r']},
+  fingerFlex:{label:'手指屈曲',title:'手指屈曲 / Finger flexion',names:['Humero-ulnar head of flexor digitorum superficialis.r','Radial head of flexor digitorum superficialis.r','Flexor digitorum profundus.r','Flexor pollicis longus.r','Deep head of flexor pollicis brevis.r','Superficial head of flexor pollicis brevis.r','Flexor digiti minimi of hand.r']},
+  fingerMcpExt:{label:'MP伸展',title:'MP関節伸展 / Metacarpophalangeal extension',names:['Extensor digitorum.r','Extensor indicis.r','Extensor digiti minimi.r','Extensor pollicis longus.r','Extensor pollicis brevis.r']},
+  fingerIpExt:{label:'IP伸展',title:'虫様筋・骨間筋はMP屈曲を補助しつつIP関節を伸展 / Lumbricals and interossei extend the IP joints while assisting MP flexion',names:['Extensor digitorum.r','Extensor indicis.r','Extensor digiti minimi.r','Extensor pollicis longus.r','Lumbrical muscles of hand.r','Dorsal interossei muscles of hand.r','Palmar interossei muscles.r']},
+  intrinsic:{label:'手内筋',title:'手内筋群 / Intrinsic hand muscles',names:['Abductor pollicis brevis.r','Abductor digiti minimi of hand.r','Opponens pollicis muscle.r','Oblique head of adductor pollicis.r','Transverse head of adductor pollicis.r','Opponens digiti minimi muscle of hand.r','Dorsal interossei muscles of hand.r','Palmar interossei muscles.r','Lumbrical muscles of hand.r']}
+ }
 };
 const both=names=>names.flatMap(name=>name==='Psoas major.r'?[name]:name.endsWith('.r')?[name==='Iliocostalis colli muscle.r'?'Iliocostalis colli muscle':name.replace(/\.r$/,'.l'),name]:[name]);
 const side=(names,suffix)=>names.map(name=>name==='Iliocostalis colli muscle.r'&&suffix==='l'?'Iliocostalis colli muscle':name.endsWith('.r')?name.replace(/\.r$/,'.'+suffix):name);
 const makeGroup=(key,label,title,names)=>[key,{label,title,names}];
 const cervicalFlexors=['Rectus anterior capitis muscle.r','Longus capitis muscle.r','Longus colli muscle.r','Scalenus anterior muscle.r','Scalenus medius muscle.r','Sternocleidomastoid muscle.r'];
-const cervicalExtensors=['Iliocostalis colli muscle.r','Splenius capitis muscle.r','Splenius colli muscle.r','Longissimus capitis muscle.r','Longissimus colli muscle.r','Spinalis capitis muscle.r','Spinalis colli muscle.r','Semispinalis colli muscle.r','Multifidus colli muscle.r','Rectus posterior major capitis muscle.r','Rectus posterior minor capitis muscle.r','Obliquus superior capitis muscle.r','Obliquus inferior capitis muscle.r','Descending part of trapezius muscle.r'];
+const cervicalExtensors=['Iliocostalis colli muscle.r','Splenius capitis muscle.r','Splenius colli muscle.r','Longissimus capitis muscle.r','Longissimus colli muscle.r','Spinalis capitis muscle.r','Spinalis colli muscle.r','Semispinalis colli muscle.r','Multifidus colli muscle.r','Rectus posterior major capitis muscle.r','Rectus posterior minor capitis muscle.r','Obliquus superior capitis muscle.r','Obliquus inferior capitis muscle.r','Descending part of trapezius muscle.r','Levator scapulae.r'];
 const trunkFlexors=['Rectus abdominis muscle.r','External abdominal oblique muscle.r','Internal abdominal oblique muscle.r','Psoas major.r'];
 const trunkExtensors=['Iliocostalis lumborum muscle.r','Iliocostalis thoracis muscle.r','Longissimus thoracis muscle.r','Spinalis thoracis muscle.r','Semispinalis thoracis muscle.r','Multifidus thoracis muscle.r','Multifidus lumborum muscle.r','Rotatores.r','Interspinales thoracis muscles.r','Interspinales lumborum muscles.r'];
 const coreNames=['Diaphragm','Transversus abdominis muscle.r','Multifidus thoracis muscle.r','Multifidus lumborum muscle.r','Multifidus colli muscle.r','Pubococcygeus muscle.r','Iliococcygeus muscle.r','Coccygeus muscle.r'];
@@ -38,7 +70,7 @@ export function spinalMotionMuscleGroups(region,motion,value,effort='quiet'){
    for(const s of ['l','r'])add(makeGroup('spinal-action-neck-side-'+s,s==='r'?'右頸部側屈筋群':'左頸部側屈筋群','同側側屈筋群 / Ipsilateral lateral flexors',side([...cervicalFlexors,'Rectus lateralis capitis muscle.r','Scalenus posterior muscle.r',...cervicalExtensors],s)));
   }else if(motion==='rot'){
    for(const s of ['l','r']){const op=s==='r'?'l':'r';add(makeGroup('spinal-action-neck-rot-'+s,s==='r'?'右回旋筋群':'左回旋筋群','同側の板状筋・後頭下筋、対側の胸鎖乳突筋など / Ipsilateral splenius and suboccipitals; contralateral SCM',[
-    ...side(['Splenius capitis muscle.r','Splenius colli muscle.r','Longus capitis muscle.r','Rectus posterior major capitis muscle.r','Obliquus inferior capitis muscle.r'],s),
+    ...side(['Splenius capitis muscle.r','Splenius colli muscle.r','Longus capitis muscle.r','Rectus posterior major capitis muscle.r','Obliquus inferior capitis muscle.r','Levator scapulae.r'],s),
     ...side(['Sternocleidomastoid muscle.r','Scalenus anterior muscle.r','Longus colli muscle.r'],op)
    ]));}
   }
@@ -75,4 +107,4 @@ export function spinalRegionMuscleGroups(region,effort='quiet'){
  };
  return spinalMotionMuscleGroups('thorax','breath',50,effort);
 }
-export const muscleGroups={hip:hipMuscleGroups,knee,ankle,spinal};
+export const muscleGroups={hip:hipMuscleGroups,knee,ankle,spinal,...upperLimb};

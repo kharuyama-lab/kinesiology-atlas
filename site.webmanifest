@@ -8,7 +8,7 @@
   "theme_color": "#0b1b2e",
   "icons": [
     {
-      "src": "assets/brand/kinesiology-icon.png",
+      "src": "assets/brand/kinesiology-icon-transparent.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

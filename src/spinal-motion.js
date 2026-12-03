@@ -148,7 +148,7 @@ function closestSurfaceMidpoint(aName,bName,getMeshes){
 function ribBoneName(number,side){return `${RIB_WORDS[number-1][0].toUpperCase()+RIB_WORDS[number-1].slice(1)} rib.${side}`;}
 
 export class SpinalArticulation{
-  constructor(scene){this.scene=scene;this.pivots=new Map();this.ribPivots=new Map();this.ribSides=new Map();this.cartilageBindings=[];this.tissueBindings=[];this.muscleBindings=[];this.sternumPivot=null;this.root=null;this.attached=[];this.ready=false;}
+  constructor(scene){this.scene=scene;this.pivots=new Map();this.ribPivots=new Map();this.ribSides=new Map();this.cartilageBindings=[];this.tissueBindings=[];this.muscleBindings=[];this.sternumPivot=null;this.root=null;this.attached=[];this.ready=false;this.lastPoseKey=null;}
   clear(){
     for(const group of this.pivots.values())group.quaternion.identity();
     for(const group of this.ribPivots.values())group.quaternion.identity();this.sternumPivot?.quaternion.identity();
@@ -157,7 +157,7 @@ export class SpinalArticulation{
     this.cartilageBindings.length=0;
     for(const binding of this.tissueBindings){binding.mesh.geometry=binding.originalGeometry;binding.geometry.dispose();}
     for(const binding of this.muscleBindings){binding.mesh.geometry=binding.originalGeometry;binding.geometry.dispose();}
-    this.tissueBindings.length=0;this.muscleBindings.length=0;
+    this.tissueBindings.length=0;this.muscleBindings.length=0;this.lastPoseKey=null;
     for(const obj of this.attached)if(obj.parent)this.scene.attach(obj);
     this.attached.length=0;this.pivots.clear();this.ribPivots.clear();this.ribSides.clear();this.sternumPivot=null;this.root?.removeFromParent();this.root=null;this.ready=false;
   }
@@ -215,6 +215,12 @@ export class SpinalArticulation{
       for(const [name,obj] of registered){if(isSpinalHeadStructure(name)){headPivot.attach(obj);this.attached.push(obj);}}
       this.pivots.set('C0-C1',headPivot);
     }
+    // Laryngeal structures are not skull contents: leaving them unparented
+    // makes them remain at their original world coordinates while the neck
+    // flexes. Couple this educationally to the lower cervical frame. Swallowing
+    // and independent hyoid motion are outside this model's scope.
+    const larynxFrame=this.pivots.get('C4-C5'),larynxCenter=worldBox('Thyroid cartilage')?.getCenter(new THREE.Vector3())||worldBox('Cricoid cartilage')?.getCenter(new THREE.Vector3())||worldBox('Hyoid bone')?.getCenter(new THREE.Vector3());
+    if(larynxFrame&&larynxCenter){const group=new THREE.Group();group.position.copy(larynxCenter);this.scene.add(group);this.scene.updateMatrixWorld(true);larynxFrame.attach(group);for(const [name,obj] of registered)if(LARYNGEAL_PATTERN.test(name)){group.attach(obj);this.attached.push(obj);}}
     this.scene.updateMatrixWorld(true);
     this.prepareTissueBindings(available,registered,category);
     this.prepareMuscleBindings(available,registered,category,getMeshes);
@@ -222,6 +228,7 @@ export class SpinalArticulation{
   }
   apply(region,motion,value,breathingEffort='quiet'){
     if(!this.ready)return;
+    const poseKey=`${region}|${motion}|${Math.round(value*1000)}|${breathingEffort}`;if(poseKey===this.lastPoseKey)return;this.lastPoseKey=poseKey;
     for(const group of this.pivots.values())group.quaternion.identity();
     for(const group of this.ribPivots.values())group.quaternion.identity();this.sternumPivot?.quaternion.identity();
     const angles=spinalSegmentAngles(region,motion,value);
@@ -363,7 +370,7 @@ export class SpinalArticulation{
        else if(/splenius colli/i.test(name))anchors=vertebral.filter(a=>/^C[1-3]$/.test(a.level)||/^T[3-6]$/.test(a.level));
       else if(/multifidus lumborum/i.test(name))anchors=[...vertebral.filter(a=>a.level==='S1'||/^L[1-5]$/.test(a.level)),...pelvicAnchors.filter(a=>a.side===side&&a.level==='Pelvis')];
       anchors=[...new Set(anchors)];if(anchors.length<2)continue;
-       const attachmentSampleLimit=/psoas major/i.test(name)?2400:500;
+       const attachmentSampleLimit=/psoas major/i.test(name)?6000:500;
        const boneSamples=new Map();for(const anchor of anchors){const mastoidInsertion=/sternocleidomastoid|splenius capitis|longissimus capitis/i.test(name)&&anchor.level==='C0',surface=mastoidInsertion?(registered.get('Temporal bone')||anchor.surfaceObject||anchor.object):(anchor.surfaceObject||anchor.object),cached=boneSurfaceCache.get(surface);if(!cached||cached.limit<attachmentSampleLimit){const samples=sampleObjectWorldPoints(surface,attachmentSampleLimit);boneSurfaceCache.set(surface,{samples,tree:spatialTree([...samples]),limit:attachmentSampleLimit});}boneSamples.set(anchor.object,boneSurfaceCache.get(surface));}
        const muscleMeshes=[];root.traverse(mesh=>{if(!mesh.isMesh||!mesh.geometry?.getAttribute('position'))return;mesh.updateWorldMatrix(true,false);const samples=sampleObjectWorldPoints(mesh,attachmentSampleLimit);if(samples.length)muscleMeshes.push({mesh,samples});});
       const groupSamples=muscleMeshes.flatMap(item=>item.samples);if(!groupSamples.length)continue;
@@ -394,25 +401,53 @@ export class SpinalArticulation{
           // Resolve each disconnected mesh against its own surface. Reusing
           // the group-level endpoint can assign the pelvic origin to another
           // fragment, leaving the actual attachment mesh with no pelvic frame.
-          allPairs=anchors.map((anchor,i)=>nearestSurfacePair(samples,boneSamples.get(anchor.object)?.tree,anchor.center)||groupPairs[i]);
-          meshAnchorIndices=allPairs.map((pair,i)=>({i,gap:pair.muscle.distanceTo(pair.bone)})).filter(item=>item.gap<=groupGapLimit).map(item=>item.i);
+          if(/psoas major/i.test(name)){
+            // Psoas has a series of separate vertebral origins. A global
+            // nearest-pair search can map adjacent vertebrae to the same
+            // source patch, so measure each origin only against the part of
+            // the muscle at that vertebral level.
+            const lumbar=anchors.map((anchor,index)=>({anchor,index})).filter(x=>/^(?:T12|L[1-5])$/.test(x.anchor.level)).sort((a,b)=>b.anchor.center.y-a.anchor.center.y);
+            const muscleBounds=new THREE.Box3().setFromPoints(samples);
+            const spacings=lumbar.slice(1).map((x,i)=>Math.abs(lumbar[i].anchor.center.y-x.anchor.center.y)).filter(x=>x>1e-5).sort((a,b)=>a-b);
+            const halfBand=(spacings.length?spacings[Math.floor(spacings.length/2)]:.03)*.58;
+            allPairs=anchors.map((anchor,i)=>{
+              if(/^(?:T12|L[1-5])$/.test(anchor.level)){
+                const row=lumbar.findIndex(x=>x.index===i),previous=row>0?lumbar[row-1].anchor.center.y:anchor.center.y+halfBand*2,next=row>=0&&row<lumbar.length-1?lumbar[row+1].anchor.center.y:anchor.center.y-halfBand*2;
+                const upper=row===0?anchor.center.y+halfBand:(previous+anchor.center.y)*.5;
+                const lower=row===lumbar.length-1?anchor.center.y-halfBand:(anchor.center.y+next)*.5;
+                const levelSamples=samples.filter(p=>p.y<=upper+.006&&p.y>=lower-.006);
+                return nearestSurfacePair(levelSamples,boneSamples.get(anchor.object)?.tree,anchor.center)||groupPairs[i];
+              }
+              return nearestSurfacePair(samples,boneSamples.get(anchor.object)?.tree,anchor.center)||groupPairs[i];
+            });
+            meshAnchorIndices=allPairs.map((pair,i)=>({i,gap:pair.muscle.distanceTo(pair.bone)})).filter(item=>item.gap<=groupGapLimit).map(item=>item.i);
+            const margin=Math.max(extent*.08,.025);
+            meshAnchorIndices=meshAnchorIndices.filter(i=>{
+              const anchor=anchors[i];
+              if(/^(?:T12|L[1-5])$/.test(anchor.level))return anchor.center.y>=muscleBounds.min.y-margin&&anchor.center.y<=muscleBounds.max.y+margin;
+              return anchor.level==='Femur';
+            });
+          }else{
+            allPairs=anchors.map((anchor,i)=>nearestSurfacePair(samples,boneSamples.get(anchor.object)?.tree,anchor.center)||groupPairs[i]);
+            meshAnchorIndices=allPairs.map((pair,i)=>({i,gap:pair.muscle.distanceTo(pair.bone)})).filter(item=>item.gap<=groupGapLimit).map(item=>item.i);
+          }
           meshAnchorIndices=meshAnchorIndices.filter(i=>{
             const target=allPairs[i].muscle;let nearest=Infinity;
             for(const p of samples)nearest=Math.min(nearest,p.distanceTo(target));
             return nearest<=Math.max(localSupport,.018);
           });
-          if(/psoas major/i.test(name)){
-            // The GLB splits psoas into multiple mesh pieces. A lengthwise
-            // piece must inherit every vertebral frame along its own extent;
-            // the generic nearest-contact filter can leave it bound to one
-            // lumbar level, making the rest of that piece trail posteriorly.
-            const bounds=new THREE.Box3().setFromPoints(samples),margin=Math.max(extent*.08,.025),gapLimit=Math.max(groupGapLimit,.075);
-            meshAnchorIndices=allPairs.map((pair,i)=>({i,gap:pair.muscle.distanceTo(pair.bone),anchor:anchors[i]})).filter(({gap,anchor})=>{
-              const inPiece=anchor.center.y>=bounds.min.y-margin&&anchor.center.y<=bounds.max.y+margin;
-              return inPiece&&gap<=gapLimit&&(/^(?:T12|L[1-5])$/.test(anchor.level)||anchor.level==='Femur');
-            }).map(item=>item.i);
+        }
+        if(/psoas major/i.test(name)&&meshAnchorIndices.length===0){
+          // The source GLB splits the psoas into a lumbar belly and a separate
+          // distal fragment. That fragment sits below L5 and belongs to the
+          // femoral insertion. The generic proximity gate can reject this
+          // short fragment even though it is the same psoas insertion, leaving
+          // the entire mesh unbound and frozen while the femur moves.
+          const femurIndex=anchors.findIndex(anchor=>anchor.level==='Femur'),caudalLumbar=anchors.filter(anchor=>/^(?:T12|L[1-5])$/.test(anchor.level)).reduce((lowest,current)=>!lowest||current.center.y<lowest.center.y?current:lowest,null),fragmentBounds=new THREE.Box3().setFromPoints(samples);
+          if(femurIndex>=0&&caudalLumbar&&fragmentBounds.max.y<caudalLumbar.center.y-.035){
+            const femurPair=nearestSurfacePair(samples,boneSamples.get(anchors[femurIndex].object)?.tree,anchors[femurIndex].center),femurGap=femurPair?.muscle.distanceTo(femurPair.bone)??Infinity;
+            if(femurPair&&femurGap<=Math.max(groupGapLimit,.09)){allPairs[femurIndex]=femurPair;meshAnchorIndices=[femurIndex];}
           }
-
         }
         if(!/sternocleidomastoid/i.test(name)&&meshAnchorIndices.length===0){
           // A GLB muscle can be split into several disconnected meshes. If a
@@ -426,40 +461,101 @@ export class SpinalArticulation{
         }
         if(!meshAnchorIndices.length)continue;
         const meshAnchors=meshAnchorIndices.map(i=>anchors[i]),attachmentPairs=meshAnchorIndices.map(i=>allPairs[i]),attachmentPoints=attachmentPairs.map(pair=>pair.muscle.clone()),boneAttachmentPoints=attachmentPairs.map(pair=>pair.bone.clone());
-        const originalGeometry=mesh.geometry,geometry=originalGeometry.clone(),position=geometry.getAttribute('position');let normals=geometry.getAttribute('normal'),restNormals=normals?new Float32Array(position.count*3):null;const restWorld=new Float32Array(position.count*3),influences=Math.min(6,meshAnchors.length),indices=new Uint8Array(position.count*influences),weights=new Float32Array(position.count*influences),normalMatrix=new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld),candidateIndices=new Int16Array(influences),candidateScores=new Float32Array(influences),point=new THREE.Vector3(),pelvicContactIndices=new Int16Array(position.count),pelvicContactWeights=new Float32Array(position.count);pelvicContactIndices.fill(-1);
+        const originalGeometry=mesh.geometry,geometry=originalGeometry.clone(),position=geometry.getAttribute('position');let normals=geometry.getAttribute('normal'),restNormals=normals?new Float32Array(position.count*3):null;const restWorld=new Float32Array(position.count*3),influences=Math.min(6,meshAnchors.length),indices=new Uint8Array(position.count*influences),weights=new Float32Array(position.count*influences),normalMatrix=new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld),candidateIndices=new Int16Array(influences),candidateScores=new Float32Array(influences),point=new THREE.Vector3(),pelvicContactIndices=new Int16Array(position.count),pelvicContactWeights=new Float32Array(position.count),pelvicContactTargets=new Float32Array(position.count*3);pelvicContactIndices.fill(-1);let psoasEndpoints=null,psoasPinnedTargets=null;
         const attachmentSigma=Math.max(extent*.035,.008);
          const anchorSpacing=meshAnchors.map((anchor,i)=>{let nearest=Infinity;for(let j=0;j<meshAnchors.length;j++)if(i!==j)nearest=Math.min(nearest,anchor.center.distanceTo(meshAnchors[j].center));return nearest;}).filter(Number.isFinite).sort((a,b)=>a-b);
          const medianSpacing=anchorSpacing.length?anchorSpacing[Math.floor(anchorSpacing.length/2)]:extent*.18;
          const fieldSigma=Math.max(extent*.025,Math.min(medianSpacing*1.35,extent*.18),.004);
+        let psoasPinnedStations=null;
         for(let i=0;i<position.count;i++){
           const point=new THREE.Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
           restWorld.set(point.toArray(),i*3);
           if(normals){const n=new THREE.Vector3().fromBufferAttribute(normals,i).applyMatrix3(normalMatrix).normalize();restNormals.set(n.toArray(),i*3);}
         }
         {
-          // The iliac origins stay attached to the pelvis. Psoas is different:
-          // it has vertebral attachments and inserts on the lesser trochanter,
-          // so constrain those local contact bands to their own bone frames.
-          // Keep the neutral mesh unchanged and feather only the motion field
-          // beyond each attachment edge.
-          const attachmentSurfaceAnchors=meshAnchors.map((anchor,index)=>({anchor,index})).filter(x=>/psoas major/i.test(name)?(/^(?:T12|L[1-5]|Femur)$/.test(x.anchor.level)):/rotatores/i.test(name)?x.anchor.level==='Pelvis':x.anchor.level==='Pelvis'||x.anchor.level==='S1');
-          if(attachmentSurfaceAnchors.length){
-            const contactSources=attachmentSurfaceAnchors.map(({anchor,index})=>({index,tree:boneSamples.get(anchor.object)?.tree,minDistance:Infinity})).filter(x=>x.tree);
-            for(const source of contactSources){
-              for(let i=0;i<position.count;i++){
-                point.fromArray(restWorld,i*3);const nearest=nearestTreePoint(source.tree,point);
-                if(nearest.point)source.minDistance=Math.min(source.minDistance,Math.sqrt(nearest.distance));
+          const psoas=/psoas major/i.test(name);
+        const attachmentSurfaceAnchors=meshAnchors.map((anchor,index)=>({anchor,index})).filter(x=>psoas?(/^(?:T12|L[1-5]|Femur)$/.test(x.anchor.level)):/rotatores/i.test(name)?x.anchor.level==='Pelvis':x.anchor.level==='Pelvis'||x.anchor.level==='S1');
+          if(psoas){
+            // Fix only the local vertebral origin patches and femoral
+            // insertion. The muscle belly between those patches stays at rest.
+            const lumbar=attachmentSurfaceAnchors.filter(({anchor})=>/^(?:T12|L[1-5])$/.test(anchor.level)),femur=attachmentSurfaceAnchors.find(({anchor})=>anchor.level==='Femur');
+            if(lumbar.length){
+              // Use the actual cranial vertebral contact as the proximal axis
+              // origin. A mesh's highest vertex can be an unrelated bulge and
+              // shifts the lumbar station bands away from their bone levels.
+              const cranialLumbar=lumbar.reduce((cranial,current)=>current.anchor.center.y>cranial.anchor.center.y?current:cranial,lumbar[0]);
+              const originRest=attachmentPoints[cranialLumbar.index].clone();
+              // The source can split the lumbar origin and femoral insertion
+              // into different meshes. The origin must still be pinned when
+              // this mesh has lumbar anchors but no femoral anchor. Use L5 as
+              // the caudal axis reference for that origin-only fragment.
+              const caudalLumbar=lumbar.reduce((caudal,current)=>current.anchor.center.y<caudal.anchor.center.y?current:caudal,lumbar[0]);
+              const insertionRest=(femur?attachmentPoints[femur.index]:attachmentPoints[caudalLumbar.index]).clone(),axis=new THREE.Vector3().subVectors(insertionRest,originRest),lengthSq=Math.max(axis.lengthSq(),1e-10);
+              // `index` above addresses the complete spinal anchor array,
+              // while this binding stores only `meshAnchors`. Resolve the
+              // station back to the binding-local index before storing it;
+              // otherwise every psoas station can drive from the wrong bone.
+              const stations=[...lumbar,...(femur?[{...femur}]:[])].map(({anchor})=>{
+                const index=meshAnchors.indexOf(anchor);if(index<0)return null;
+                return {index,level:anchor.level,rest:attachmentPoints[index].clone(),boneRest:boneAttachmentPoints[index].clone()};
+              }).filter(Boolean);
+              for(const station of stations)station.t=THREE.MathUtils.clamp(station.rest.clone().sub(originRest).dot(axis)/lengthSq,0,1);
+              stations.sort((a,b)=>a.t-b.t);
+              psoasEndpoints={stations,originRest,insertionRest,axis,lengthSq};
+              // Pin the source vertices that actually contact each vertebra.
+              // A sphere around a single nearest point misses the broad origin
+              // patches; moving a full height band instead tears the muscle
+              // belly into spikes. Keep each lumbar contact patch local and
+              // leave the intervening belly at its source shape.
+              psoasPinnedStations=new Int16Array(position.count);psoasPinnedStations.fill(-1);psoasPinnedTargets=new Float32Array(position.count*3);
+              const lumbarRows=stations.map((station,index)=>({station,index,anchor:anchors[station.index]})).filter(row=>/^(?:T12|L[1-5])$/.test(row.station.level)),femurStationIndex=stations.findIndex(station=>station.level==='Femur');
+              const lumbarSpacings=lumbarRows.slice(1).map((row,i)=>Math.abs(lumbarRows[i].anchor.center.y-row.anchor.center.y)).filter(spacing=>spacing>1e-5).sort((a,b)=>a-b),halfBand=(lumbarSpacings[lumbarSpacings.length>>1]||extent*.12)*.44;
+              const contactTolerance=Math.max(Math.min(extent*.012,.012),.005),contactSets=new Map();
+              // Pick a multi-vertex contact patch on each vertebra's surface,
+              // restricted to that level so neighboring origins cannot steal
+              // each other's muscle vertices.
+              for(const row of lumbarRows){
+                const tree=boneSamples.get(row.anchor.object)?.tree;if(!tree)continue;
+                const candidates=[];let nearest=Infinity;
+                for(let i=0;i<position.count;i++){point.fromArray(restWorld,i*3);if(Math.abs(point.y-row.anchor.center.y)>halfBand)continue;const hit=nearestTreePoint(tree,point);if(!hit.point)continue;const distance=Math.sqrt(hit.distance);candidates.push({i,distance});nearest=Math.min(nearest,distance);}
+                contactSets.set(row.index,candidates.filter(candidate=>candidate.distance<=nearest+contactTolerance).map(candidate=>candidate.i));
               }
+              // The distal attachment is near the lesser trochanter. Restrict
+              // its contact search to the locally resolved insertion rather
+              // than letting the long femoral shaft become an attachment.
+              if(femurStationIndex>=0){
+                const station=stations[femurStationIndex],anchor=anchors[station.index],tree=boneSamples.get(anchor.object)?.tree,radius=Math.max(Math.min(extent*.05,.025),.012),candidates=[];let nearest=Infinity;
+                if(tree)for(let i=0;i<position.count;i++){point.fromArray(restWorld,i*3);if(point.distanceToSquared(station.rest)>radius*radius)continue;const hit=nearestTreePoint(tree,point);if(!hit.point)continue;const distance=Math.sqrt(hit.distance);candidates.push({i,distance});nearest=Math.min(nearest,distance);}
+                contactSets.set(femurStationIndex,candidates.filter(candidate=>candidate.distance<=nearest+contactTolerance).map(candidate=>candidate.i));
+              }
+              const vertexStation=new Int16Array(position.count);vertexStation.fill(-1);
+              for(const [stationIndex,vertices] of contactSets)for(const i of vertices)vertexStation[i]=stationIndex;
+              for(let i=0;i<position.count;i++){
+                point.fromArray(restWorld,i*3);const bestStation=vertexStation[i];
+                // Keep the muscle belly at its source shape. Only the local
+                // origin and insertion patches follow their actual vertebral
+                // or femoral attachment frames; moving full height bands with
+                // every vertebra twists the whole psoas into a jagged fan.
+                if(bestStation>=0){psoasPinnedStations[i]=bestStation;psoasPinnedTargets.set(point.toArray(),i*3);}
+              }
+            }else if(femur){const index=meshAnchors.indexOf(femur.anchor);psoasEndpoints={originIndices:[],originBonePoints:[],insertionIndex:index,insertionRest:attachmentPoints[index].clone(),insertionBoneRest:boneAttachmentPoints[index].clone()};}
+          }else if(attachmentSurfaceAnchors.length){
+            const contactSources=attachmentSurfaceAnchors.map(({anchor,index})=>({index,anchor,tree:boneSamples.get(anchor.object)?.tree,minDistance:Infinity})).filter(x=>x.tree);
+            for(const source of contactSources)for(let i=0;i<position.count;i++){
+              point.fromArray(restWorld,i*3);const nearest=nearestTreePoint(source.tree,point);
+              if(nearest.point)source.minDistance=Math.min(source.minDistance,Math.sqrt(nearest.distance));
             }
             for(let i=0;i<position.count;i++){
               point.fromArray(restWorld,i*3);let bestWeight=0,bestDistance=Infinity,bestIndex=-1;
               for(const source of contactSources){
                 if(!Number.isFinite(source.minDistance))continue;
-                const nearest=nearestTreePoint(source.tree,point);if(!nearest.point)continue;const distance=Math.sqrt(nearest.distance),contactBand=/psoas major/i.test(name)?.012:/rotatores/i.test(name)?.008:.004,featherBand=/psoas major/i.test(name)?.035:/rotatores/i.test(name)?.024:.016,fullBand=source.minDistance+contactBand,fadeBand=source.minDistance+featherBand;
-                const t=THREE.MathUtils.clamp((distance-fullBand)/(fadeBand-fullBand),0,1),weight=distance<=fullBand?1:1-t*t*(3-2*t);
+                const nearest=nearestTreePoint(source.tree,point);if(!nearest.point)continue;const distance=Math.sqrt(nearest.distance);
+                const localFullBand=source.minDistance+(/rotatores/i.test(name)?.008:.004),localFadeBand=source.minDistance+(/rotatores/i.test(name)?.024:.016);
+                const t=THREE.MathUtils.clamp((distance-localFullBand)/(localFadeBand-localFullBand),0,1),weight=distance<=localFullBand?1:1-t*t*(3-2*t);
                 if(weight>bestWeight+1e-4||(Math.abs(weight-bestWeight)<=1e-4&&distance<bestDistance)){bestWeight=weight;bestDistance=distance;bestIndex=source.index;}
               }
-              if(bestIndex>=0&&bestWeight>1e-5){pelvicContactIndices[i]=bestIndex;pelvicContactWeights[i]=bestWeight;}
+              if(bestIndex>=0&&bestWeight>1e-5){pelvicContactIndices[i]=bestIndex;pelvicContactWeights[i]=bestWeight;pelvicContactTargets.set(point.toArray(),i*3);}
+              else pelvicContactTargets.set(point.toArray(),i*3);
             }
           }
         }
@@ -477,7 +573,9 @@ export class SpinalArticulation{
         // Attachment vertices are sampled after the smooth pelvic gap
         // correction, so their rest pose and transform weights agree.
         for(let i=0;i<position.count;i++){
-          point.fromArray(restWorld,i*3);candidateScores.fill(-1);
+          point.fromArray(restWorld,i*3);
+          if(/psoas major/i.test(name)){for(let k=0;k<influences;k++){indices[i*influences+k]=0;weights[i*influences+k]=0;}continue;}
+          candidateScores.fill(-1);
           for(let a=0;a<meshAnchors.length;a++){
             const centerDistance=point.distanceToSquared(meshAnchors[a].center);
             const attachmentDistance=point.distanceToSquared(attachmentPoints[a]);
@@ -499,7 +597,7 @@ export class SpinalArticulation{
         // transforms; this preserves the source shape and makes shortening or
         // lengthening follow the actual attachment spacing across the whole
         // head, rather than compressing a local patch.
-        let scmPairs=null,neckPath=null,psoasPath=null;
+        let scmPairs=null,neckPath=null;
         if(/sternocleidomastoid/i.test(name)){
           const cranial=meshAnchors.findIndex(a=>a.level==='C0');
           const caudal=meshAnchors.map((a,i)=>({i,level:a.level})).filter(x=>x.level==='Sternum'||/^Clavicle\./.test(x.level));
@@ -518,13 +616,12 @@ export class SpinalArticulation{
           // occipital end stays with C0 and the rest follows the spine smoothly.
           neckPath=meshAnchors.map((anchor,index)=>({index,y:anchor.center.y})).sort((a,b)=>a.y-b.y);
         }
-        if(/psoas major/i.test(name))psoasPath=meshAnchors.map((anchor,index)=>({index,y:attachmentPoints[index].y,point:attachmentPoints[index].clone()})).sort((a,b)=>a.y-b.y);
          // A broad, normalized influence field lets every vertex follow nearby
          // vertebrae while preserving a continuous whole-muscle shape. Attachment
          // proximity biases the field toward the correct bone without pinning a
          // single vertex or creating a hard crease.
         const bounds=new THREE.Box3().setFromPoints(samples);
-        mesh.geometry=geometry;this.muscleBindings.push({name,mesh,originalGeometry,geometry,anchors:meshAnchors,restWorld,restNormals,influences,indices,weights,attachmentPoints,boneAttachmentPoints,attachmentVertices,attachmentSigma,fieldSigma,restBounds:bounds,scmPairs,neckPath,psoasPath,pelvicContactIndices,pelvicContactWeights,pinnedVertices:new Int32Array(0),pinRadius:0});
+        mesh.geometry=geometry;this.muscleBindings.push({name,mesh,originalGeometry,geometry,anchors:meshAnchors,restWorld,restNormals,influences,indices,weights,attachmentPoints,boneAttachmentPoints,attachmentVertices,attachmentSigma,fieldSigma,restBounds:bounds,scmPairs,neckPath,psoasEndpoints,psoasPinnedStations,psoasPinnedTargets,pelvicContactIndices,pelvicContactWeights,pelvicContactTargets,pinnedVertices:new Int32Array(0),pinRadius:0});
       }
     }
   }
@@ -536,6 +633,7 @@ export class SpinalArticulation{
       const {mesh,geometry,anchors,restWorld,restNormals,influences,indices,weights}=binding,position=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');refreshSpinalAnchors(anchors,updated);
        const inverseObject=mesh.matrixWorld.clone().invert(),inverseNormal=new THREE.Matrix3().getNormalMatrix(inverseObject),point=new THREE.Vector3(),transformed=new THREE.Vector3(),anchorPoint=new THREE.Vector3(),cranialPoint=new THREE.Vector3(),pairProjection=new THREE.Vector3(),radial=new THREE.Vector3(),currentAxis=new THREE.Vector3(),currentStart=new THREE.Vector3(),currentEnd=new THREE.Vector3(),normalWorld=new THREE.Vector3(),normalLocal=new THREE.Vector3(),anchorNormal=new THREE.Vector3(),cranialNormal=new THREE.Vector3(),blendPosition=new THREE.Vector3(),blendNormal=new THREE.Vector3(),caudalRotation=new THREE.Quaternion(),cranialRotation=new THREE.Quaternion(),blendRotation=new THREE.Quaternion(),matrixPosition=new THREE.Vector3(),matrixScale=new THREE.Vector3();
        const diaphragm=/^Diaphragm$/i.test(binding.name)&&region==='thorax'&&motion==='breath'?Math.max(-1,Math.min(1,(value-50)/50))*.018*(breathingEffort==='forced'?1.6:1):0;
+      const psoas=/psoas major/i.test(binding.name),psoasEndpoints=binding.psoasEndpoints,psoasStationFrames=psoasEndpoints?.stations?.map(station=>{const delta=anchors[station.index].delta,position=station.boneRest.clone().applyMatrix4(delta),rotation=new THREE.Quaternion(),scale=new THREE.Vector3();delta.decompose(new THREE.Vector3(),rotation,scale);return {station,position,rotation};})||[],psoasSingleAnchor=psoas&&!psoasStationFrames.length&&Number.isInteger(psoasEndpoints?.insertionIndex)?anchors[psoasEndpoints.insertionIndex]:null;
       for(let i=0;i<position.count;i++){
          // Transform this vertex through each nearby attachment's complete
          // bone delta, then blend the resulting positions. Averaging rotations
@@ -571,39 +669,31 @@ export class SpinalArticulation{
            else{const span=Math.max(high.y-low.y,1e-8),t=THREE.MathUtils.clamp((point.y-low.y)/span,0,1),u=t*t*(3-2*t),a=anchors[low.index],b=anchors[high.index];anchorPoint.copy(point).applyMatrix4(a.delta);cranialPoint.copy(point).applyMatrix4(b.delta);blendPosition.copy(anchorPoint).lerp(cranialPoint,u);if(normal&&restNormals){anchorNormal.fromArray(restNormals,i*3).applyMatrix3(a.normalDelta);cranialNormal.fromArray(restNormals,i*3).applyMatrix3(b.normalDelta);blendNormal.copy(anchorNormal).lerp(cranialNormal,u);}}
            usedScmPath=true;
          }
-         if(!usedScmPath&&binding.psoasPath?.length){
-            // Route psoas through its actual vertebral attachment points, not
-            // vertebral centers. Each origin carries the fiber route with the
-            // moving body surface, preventing a posterior belly from being
-            // left behind by rotations around intervertebral pivots.
-            const path=binding.psoasPath;let upper=0;while(upper<path.length&&path[upper].y<point.y)upper++;
-            const low=path[Math.max(0,upper-1)],high=path[Math.min(path.length-1,upper)];
-            if(low.index===high.index){
-              const anchor=anchors[low.index];anchorPoint.copy(low.point).applyMatrix4(anchor.delta);
-              anchor.delta.decompose(matrixPosition,blendRotation,matrixScale);radial.copy(point).sub(low.point).applyQuaternion(blendRotation);
-              blendPosition.copy(anchorPoint).add(radial);if(normal&&restNormals)blendNormal.fromArray(restNormals,i*3).applyQuaternion(blendRotation);
-            }else{
-              const span=Math.max(high.y-low.y,1e-8),t=THREE.MathUtils.clamp((point.y-low.y)/span,0,1),u=t*t*(3-2*t),a=anchors[low.index],b=anchors[high.index];
-              pairProjection.copy(low.point).lerp(high.point,t);currentStart.copy(low.point).applyMatrix4(a.delta);currentEnd.copy(high.point).applyMatrix4(b.delta);
-              a.delta.decompose(matrixPosition,caudalRotation,matrixScale);b.delta.decompose(matrixPosition,cranialRotation,matrixScale);blendRotation.slerpQuaternions(caudalRotation,cranialRotation,u);
-              radial.copy(point).sub(pairProjection).applyQuaternion(blendRotation);blendPosition.copy(currentStart).lerp(currentEnd,t).add(radial);
-              if(normal&&restNormals)blendNormal.fromArray(restNormals,i*3).applyQuaternion(blendRotation);
-            }
-            usedScmPath=true;
-          }
-          if(!usedScmPath)for(let k=0;k<influences;k++){
+         const psoasPin=binding.psoasPinnedStations?.[i]??-1;
+         if(psoas){transformed.copy(point);if(normal&&restNormals)blendNormal.fromArray(restNormals,i*3);}
+         else if(!usedScmPath)for(let k=0;k<influences;k++){
            const weight=weights[i*influences+k];if(!weight)continue;
            const anchor=anchors[indices[i*influences+k]];
            anchorPoint.copy(point).applyMatrix4(anchor.delta);blendPosition.addScaledVector(anchorPoint,weight);
            if(normal&&restNormals){anchorNormal.fromArray(restNormals,i*3).applyMatrix3(anchor.normalDelta);blendNormal.addScaledVector(anchorNormal,weight);}
          }
-         transformed.copy(blendPosition);
+         if(!psoas)transformed.copy(blendPosition);
+        if(psoasSingleAnchor){
+          // A source psoas can contain a separate distal mesh fragment with
+          // only the femoral attachment. Previously that fragment received no
+          // station frames and stayed frozen in world space while the femur
+          // moved. Carry the fragment rigidly with its sole bone anchor.
+          transformed.copy(point).applyMatrix4(psoasSingleAnchor.delta);if(normal&&restNormals)blendNormal.fromArray(restNormals,i*3).applyMatrix3(psoasSingleAnchor.normalDelta);
+        }else if(psoas&&psoasPin>=0){
+          const frame=psoasStationFrames[psoasPin];
+          transformed.fromArray(binding.psoasPinnedTargets,i*3).applyMatrix4(anchors[frame.station.index].delta);if(normal&&restNormals)blendNormal.fromArray(restNormals,i*3).applyQuaternion(frame.rotation);
+        }
         const pelvicWeight=binding.pelvicContactWeights?.[i]||0,pelvicIndex=binding.pelvicContactIndices?.[i]??-1;
-        if(pelvicWeight>0&&pelvicIndex>=0){
-          // Move the complete detected origin/insertion band with its own
-          // pelvic bone. The feathered edge blends continuously into the belly.
-          anchorPoint.copy(point).applyMatrix4(anchors[pelvicIndex].delta);transformed.lerp(anchorPoint,pelvicWeight);
-          if(normal&&restNormals){anchorNormal.fromArray(restNormals,i*3).applyMatrix3(anchors[pelvicIndex].normalDelta);blendNormal.lerp(anchorNormal,pelvicWeight);}
+        if(!psoas&&pelvicWeight>0&&pelvicIndex>=0){
+          const contactTarget=binding.pelvicContactTargets?.subarray(i*3,i*3+3);
+          if(psoas&&contactTarget){anchorPoint.fromArray(contactTarget);transformed.copy(anchorPoint.applyMatrix4(anchors[pelvicIndex].delta));}
+          else{anchorPoint.copy(point).applyMatrix4(anchors[pelvicIndex].delta);transformed.lerp(anchorPoint,pelvicWeight);}
+          if(normal&&restNormals){anchorNormal.fromArray(restNormals,i*3).applyMatrix3(anchors[pelvicIndex].normalDelta);if(psoas)blendNormal.copy(anchorNormal);else blendNormal.lerp(anchorNormal,pelvicWeight);}
         }
         if(diaphragm){
           // Inspiration flattens the dome: the central tendon descends while

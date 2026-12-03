@@ -64,6 +64,7 @@ export class TissueFollower{
  update(hip,knee,now=performance.now(),options={}){
   const translation=options.translation||new Vector3(),patellaRotation=options.patellaRotation||knee,patellaTranslation=options.patellaTranslation||translation;
   const changed=Math.abs((this.routeActive||0)-(options.kneeActive||0))>1e-9||this.translation.distanceToSquared(translation)>1e-16||this.patellaTranslation.distanceToSquared(patellaTranslation)>1e-16||this.patellaRotation.angleTo(patellaRotation)>1e-6||1-Math.abs(this.hip.dot(hip))>1e-12||1-Math.abs(this.knee.dot(knee))>1e-12;
+  const visibleDirty=this.entries.some(e=>e.mesh.visible&&!options.excludeNames?.has(e.name)&&e.version!==this.version);if(!changed&&!visibleDirty)return;
   if(changed){if(now-this.lastUpdate<33)return;this.lastUpdate=now;this.routeActive=options.kneeActive||0;this.translation.copy(translation);this.patellaRotation.copy(patellaRotation);this.patellaTranslation.copy(patellaTranslation);this.hip.copy(hip);this.knee.copy(knee);this.version++;}
   this.routes?.update(hip,knee,{translation,patellaRotation,patellaTranslation,flexion:options.flexion||0,kneeActive:options.kneeActive});
   const identity=new Quaternion(),hQ=new Quaternion(),kQ=new Quaternion(),v=new Vector3(),rest=new Vector3();

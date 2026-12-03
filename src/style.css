@@ -11,7 +11,7 @@
 .group .selection{min-height:32px;padding:6px}.ligStatus .ligItem{padding:4px 6px}
 @media(pointer:coarse){.tissueList button{min-height:36px}}
 .bulkList{display:grid;gap:7px}.bulkList button{display:flex;justify-content:space-between;align-items:center;min-height:36px}.bulkList small{color:var(--muted)}.bulkList button[data-state=off]{opacity:.55}
-.bulkList>div>button{width:100%}.bulkList details{margin:4px 0 0}.bulkList summary{font-size:11px;color:var(--muted);cursor:pointer}.bulkList .tissueList{margin-top:6px}.bulkList .tissueList button{min-height:27px}
+.bulkList>div>button{width:100%}.bulkList details{margin:4px 0 0}.bulkList summary{display:list-item;width:100%;min-height:30px;padding:5px 8px;border:1px solid #294159;border-radius:6px;background:#11263c;font-size:11px;color:#a9c9e9;cursor:pointer}.bulkList summary:hover{background:#1a314c}.bulkList .tissueList{margin-top:6px}.bulkList .tissueList button{min-height:27px}
 @media(min-width:741px) and (max-height:850px){
  .sidebar{padding:8px 12px}.sectionhead h1{font-size:17px;margin:3px 0 5px}.eyebrow{font-size:10px}
  .group{padding:5px 0}.group .smallhead{margin-bottom:4px}.choicegrid button,.motionKinds button{padding:5px 3px}
@@ -23,9 +23,10 @@
 #canvasHost canvas{width:100%;height:100%}
 #patellaDisplay{padding:3px 0}
 
-.inlineActions{justify-content:flex-start;gap:8px}.inlineActions #resetPose{margin-right:auto}
+.inlineActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;gap:8px}.inlineActions button{min-width:0;padding:8px 6px;font-size:14px;white-space:nowrap}.inlineActions #resetPose{margin-right:0}
 
 #breathEffortToggle{grid-template-columns:repeat(2,minmax(0,1fr))}.motionKinds button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0}.motionKinds button span,.motionKinds button small{white-space:nowrap}.motionKinds button small{font-size:9px;font-weight:400;color:#afc7dd}.displayControls button{min-height:30px}.inlineActions #resetPose{margin-right:0}
+.motionGuide{margin:5px 1px 7px;padding:5px 7px;border-left:2px solid #4e9ac7;background:#10243a;color:#b9d2e8;font-size:10px;line-height:1.4}
 
 @media(min-width:741px) and (max-height:850px){.group{padding:4px 0}.motionKinds button{gap:1px;padding:4px 3px}.displayControls button{min-height:24px}}
 
@@ -78,15 +79,18 @@
 .creditsPage .topbar{flex-wrap:wrap;gap:8px}.creditsPage .brand{max-width:100%}.creditsPage .topbar>a{color:#a9c9e9;font-size:12px}
 
 /* Five Focus choices stay on one compact row. */
-.choicegrid{grid-template-columns:repeat(5,minmax(0,1fr))}
-.choicegrid button{min-width:0;padding-left:3px;padding-right:3px;font-size:11px}
+.focusHome{margin-bottom:6px}
+.focusHome button{width:100%;text-align:left}
+.focusRows{display:grid;gap:6px}
+.focusRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.focusRow button{min-width:0;padding:7px 2px;font-size:11px;white-space:nowrap}
 .sidebar[data-joint="ankle"] .motionKinds{grid-template-columns:repeat(2,minmax(0,1fr))}
 #spinalRegionSelector{margin-bottom:7px}
 #spinalRegionSelector button{min-height:38px;padding:5px 3px}
 #spinalRegionSelector button small{white-space:normal;text-align:center;line-height:1.15}
 .spinalTissueControl{margin-top:7px}
 /* The ligament ON action enters its focused teaching view; signal this on the button only. */
-#spinalDisplay [data-spinal-tissue="ligament"][data-display-state="on"]{background:#51452d;border-color:#98804a;color:#f0d99b}
+#spinalTissueControls [data-spinal-tissue="ligament"][data-display-state="on"]{background:#51452d;border-color:#98804a;color:#f0d99b}
 
 /* Shared disclosure headers keep bulk controls visible without another row. */
 summary.structureHeading{display:list-item;list-style-position:inside;cursor:pointer;min-height:24px}
@@ -94,9 +98,54 @@ summary.structureHeading>.smallhead{display:inline;margin:0}
 summary.structureHeading>.groupPresets{float:right;display:inline-flex}
 summary.structureHeading::marker{color:var(--muted);font-size:10px}
 
-.structureHeading>.detailToggle{padding:0;border:0;background:none;text-align:left;min-height:0;color:inherit;font:inherit;font-size:11px;font-weight:700}
+.structureHeading>.detailToggle{flex:1;width:auto;min-width:0;min-height:30px;padding:4px 3px;border:0;background:none;text-align:left;color:inherit;font:inherit;font-size:11px;font-weight:700;display:flex;align-items:center;white-space:normal}
+.structureHeading>.detailToggle:hover:not(:disabled){background:#1a314c}
+.structureHeading>.detailToggle:focus-visible{outline:2px solid #69aee2;outline-offset:1px}
+.structureHeading>.detailToggle span{min-width:0}
 
 .detailToggle::before{content:"▸";margin-right:5px}.detailToggle[aria-expanded="true"]::before{content:"▾"}
 
 .displayControls>button>span{font-size:11px;line-height:1}.displayControls .displayEnglish{display:block;font-size:9px;line-height:1;white-space:nowrap}
 @media(min-width:741px) and (max-height:850px){.displayControls>button>span{font-size:10px}.displayControls .displayEnglish{font-size:8px}}
+
+/* Keep the whole-body reset available without giving it a full-width Focus slot. */
+.focusGroup .focusHeader{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}.focusGroup .focusHeader .smallhead{margin:0}.focusReset{width:auto;height:25px;min-height:25px;padding:4px 7px;line-height:1;font-size:9px;border-radius:6px;white-space:nowrap}
+.focusViewControls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 7px;padding:0 1px;color:var(--muted);font-size:10px}.focusViewControls[hidden]{display:none}.focusViewControls [role="group"]{display:flex;gap:4px}.focusViewControls button{min-height:25px;padding:4px 8px;font-size:10px;white-space:nowrap}.focusViewControls button.selected{border-color:var(--accent);background:#21445e;color:#f1f7fb}
+
+/* Persistent, focused Mode and Focus controls. */
+.sidebarSticky{position:sticky;top:-12px;z-index:8;margin:-12px -14px 0;padding:8px 14px 5px;background:#0e2036;border-bottom:1px solid #294159;box-shadow:0 7px 15px #08132055}.sidebarSticky .sectionhead{display:flex;justify-content:flex-end;min-height:0}.sidebarSticky .status{font-size:9px;padding:2px 6px}.sidebarSticky>.group{padding:5px 0;border-top:0}.sidebarSticky .modeSelection{display:flex;align-items:center;gap:9px}.sidebarSticky .modeSelection>.smallhead,.sidebarSticky .focusHeader>.smallhead{font-size:12px;font-weight:800;color:#d8e9fa}.sidebarSticky .modes{flex:1}.sidebarSticky .modes button{min-height:34px;font-weight:650}.sidebarSticky .focusRows{gap:4px}.sidebarSticky .focusRow{gap:4px}.sidebarSticky .focusRow button{min-height:32px;font-weight:650}.sidebarSticky .focusReset{height:26px;min-height:26px}.sidebarSticky .focusViewControls{margin:0}
+#hipLigamentDisplay{padding-top:3px;padding-bottom:3px}
+#sidebar[data-joint=hip] .jointDisplay,#sidebar[data-joint=spinal] .jointDisplay{border-top:1px dashed #294159}
+#sidebar[data-joint=hip] #connectiveDetailToggle,#sidebar[data-joint=spinal] #connectiveDetailToggle{font-size:10px;color:#93abc4}
+@media(min-width:741px) and (max-height:850px){.sidebarSticky{top:-8px;margin-top:-8px;padding-top:5px}.sidebarSticky .focusRow button{min-height:28px}.sidebarSticky .modes button{min-height:30px}}
+
+.brandIcon{display:block;width:46px;height:46px;object-fit:contain;flex:0 0 auto;background:transparent;border:0;box-shadow:none;border-radius:0}
+
+/* Mode 2 motion controls are the primary interactive work area. */
+#motionSection{margin:10px 0 12px;padding:10px 12px;border:1px solid #4b86aa;border-radius:11px;background:linear-gradient(155deg,#112a43 0%,#0d2035 72%);box-shadow:0 5px 16px #050d1680}
+#motionSection>.group:first-child{padding:4px 0 9px;border-top:0}
+#motionSection>.group:first-child>.smallhead{font-size:13px;letter-spacing:.04em;color:#c9e4f8}
+#motionSection .motionKinds button{min-height:60px;font-size:12px}
+#motionSection .angleLabels{margin-top:12px;min-height:36px}
+#motionSection .angleLabels strong{font-size:24px}
+#motionSection input[type=range]{height:12px;margin:9px 0 12px}
+#motionSection .inlineActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px;margin-top:7px}
+#motionSection .inlineActions button{width:100%;min-width:0;min-height:54px;padding:8px 8px;font-size:14px;font-weight:600}
+#motionSection .inlineActions #resetPose{margin:0}
+@media(min-width:741px) and (max-height:850px){#motionSection{padding:8px 10px;margin:7px 0 9px}#motionSection .motionKinds button{min-height:54px}#motionSection .inlineActions button{min-height:48px;font-size:15px}}
+
+/* Focus-level controls: one compact, cycling control per structure. */
+.focusStructureControl{grid-template-columns:minmax(0,1fr);margin:3px 0 5px}.focusStructureControl>button{width:100%;min-height:31px;display:flex;align-items:center;justify-content:space-between;padding:5px 9px}.focusStructureControl>button>span{font-size:11px;font-weight:700}.focusStructureControl>button>small{font-size:10px;color:var(--muted)}.spinalTissueControl{margin-top:3px}.spinalTissueControl>.smallhead{font-size:10px}.spinalTissueControl>button{min-width:50px;min-height:25px;padding:3px 7px;font-size:10px}.spinalTissueControl>button.selected{border-color:#98804a;background:#51452d;color:#f0d99b}
+#sidebar[data-joint=spinal] .focusStructureControl{grid-template-columns:repeat(3,minmax(0,1fr))}
+#sidebar[data-joint=hip] .focusStructureControl{grid-template-columns:repeat(2,minmax(0,1fr))}
+#sidebar[data-joint=spinal] .focusStructureControl>button,#sidebar[data-joint=hip] .focusStructureControl>button{min-height:38px;padding:5px 6px;gap:3px;flex-direction:column;justify-content:center;text-align:center}
+
+.sidebar[data-joint=shoulder] #muscleGroups,.sidebar[data-joint=scapularGirdle] #muscleGroups{grid-template-columns:repeat(3,minmax(0,1fr))}.sidebar[data-joint=elbow] #muscleGroups{grid-template-columns:repeat(4,minmax(0,1fr))}.sidebar[data-joint=wristHand] #muscleGroups{grid-template-columns:repeat(3,minmax(0,1fr))}
+#motionSection{margin:6px 0 7px;padding:7px 9px;border:1px solid #4b86aa;border-radius:10px;background:linear-gradient(155deg,#112a43 0%,#0d2035 72%);box-shadow:0 3px 10px #050d1655}
+#motionSection>.group:first-child{padding:1px 0 4px;border-top:0}#motionSection>.group:first-child>.smallhead{font-size:12px;letter-spacing:.02em;color:#c9e4f8}
+#motionSection .motionKinds button{min-height:42px;font-size:11px;padding:4px 3px}#motionSection .motionKinds button small{font-size:9px}#motionSection .angleLabels{margin-top:5px;min-height:27px}#motionSection .angleLabels strong{font-size:20px}#motionSection input[type=range]{height:10px;margin:4px 0 7px}
+#motionSection .inlineActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px;margin-top:5px}#motionSection .inlineActions button{width:100%;min-width:0;min-height:42px;padding:7px 8px;font-size:13px;font-weight:600}#motionSection .inlineActions #resetPose{margin:0}
+#ligamentTendency{margin:0 0 5px;padding:2px 0 6px;border-bottom:1px solid #294159}#ligamentTendency>summary{font-size:10px}#ligamentTendency .ligStatus{padding-top:3px}
+@media(min-width:741px) and (max-height:850px){#motionSection{padding:6px 8px;margin:5px 0 6px}#motionSection .motionKinds button{min-height:38px}#motionSection .inlineActions button{min-height:38px;font-size:13px}}
+
+#spinalTissueControls{margin-top:3px;padding-top:3px;border-top:1px solid #294159}#spinalTissueControls .structureHeading{margin:2px 0}

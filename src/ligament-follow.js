@@ -14,10 +14,10 @@ const smooth=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
 // Footprint collars come from the source mesh's proximal/distal end regions.
 // These are provisional anatomical bindings, not ligament force/strain models.
 export class LigamentFollower{
- constructor(){this.entries=[];}
- clear(){for(const e of this.entries)e.mesh.geometry.dispose();this.entries=[];}
+ constructor(){this.entries=[];this.lastPose=null;}
+ clear(){for(const e of this.entries)e.mesh.geometry.dispose();this.entries=[];this.lastPose=null;}
  prepare({getMeshes,bones,sourceHash=null}){
-  this.entries=[];const femur=bones.femur;femur.updateWorldMatrix(true,true);
+  this.entries=[];this.lastPose=null;const femur=bones.femur;femur.updateWorldMatrix(true,true);
   const femRest=femur.matrixWorld.clone(),femInverse=femRest.clone().invert();
   for(const [name,distalName] of Object.entries(kneeLigamentBones)){
    const distal=bones[distalName];if(!distal)continue;distal.updateWorldMatrix(true,true);
@@ -49,10 +49,13 @@ export class LigamentFollower{
   }
  }
  update(){
+  if(!this.entries.length)return;
+  const deltas=this.entries.map(e=>{e.femur.updateWorldMatrix(true,false);e.distal.updateWorldMatrix(true,false);return new Matrix4().copy(e.femur.matrixWorld).invert().multiply(e.distal.matrixWorld).multiply(e.distalRestInverse).multiply(e.femRest);});
+  const poses=this.entries.map((e,i)=>[...e.femur.matrixWorld.elements,...deltas[i].elements]),unchanged=this.lastPose?.length===poses.length&&poses.every((pose,i)=>pose.every((value,j)=>Math.abs(value-this.lastPose[i][j])<1e-10));
+  if(unchanged)return;this.lastPose=poses;
   const p=new Vector3(),target=new Vector3(),rotation=new Quaternion(),q=new Quaternion(),scale=new Vector3();
-  for(const e of this.entries){
-   e.femur.updateWorldMatrix(true,false);e.distal.updateWorldMatrix(true,false);e.mesh.updateWorldMatrix(true,false);
-   const delta=new Matrix4().copy(e.femur.matrixWorld).invert().multiply(e.distal.matrixWorld).multiply(e.distalRestInverse).multiply(e.femRest);
+  for(let entryIndex=0;entryIndex<this.entries.length;entryIndex++){const e=this.entries[entryIndex];
+   const delta=deltas[entryIndex];e.mesh.updateWorldMatrix(true,false);
    delta.decompose(new Vector3(),rotation,scale);
    const toMesh=new Matrix4().copy(e.mesh.matrixWorld).invert().multiply(e.femur.matrixWorld),a=e.mesh.geometry.attributes.position;
    e.span=e.proximal.distanceTo(e.distalPoint.clone().applyMatrix4(delta));
