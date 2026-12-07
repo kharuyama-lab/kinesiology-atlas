@@ -204,7 +204,7 @@ function jointOnlyStructure(name,kind){
  return false;
 }
 function focusViewIncludes(name,kind){return focus==='body'||focusView!=='joint'||jointOnlyStructure(name,kind);}
-function syncFocusViewUI(){const controls=$('focusViewControls');controls.hidden=focus==='body'||focus==='spinal'&&spinalTissueIsolation;for(const button of controls.querySelectorAll('[data-focus-view]')){const selected=button.dataset.focusView===focusView;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}}
+function syncFocusViewUI(){const controls=$('focusViewControls');controls.hidden=focus==='body';for(const button of controls.querySelectorAll('[data-focus-view]')){const selected=button.dataset.focusView===focusView;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));}}
 function setFocusView(view){focusView=view==='joint'?'joint':'regional';syncFocusViewUI();syncTissueUI();syncBodyListFocus();updateVisibility();}
 function jointGroupNames(group){
  if(group==='bone')return [...registered.keys()].filter(name=>category.get(name)==='bone'&&(
