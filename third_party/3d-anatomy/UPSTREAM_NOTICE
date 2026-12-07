@@ -1,70 +1,42 @@
-3d-anatomy - required attributions
-==================================
+ATLASCEND KINESIOLOGY — UPSTREAM MODEL ATTRIBUTION
+==================================================
 
-This file collects the attribution strings the upstream licences require. Keep
-it with any copy or derivative of this work, together with LICENSE and with the
-upstream notice shipped at public/models/License.txt.
+This notice records the required attributions for the three model files used
+by ATLASCEND Kinesiology: skeletal.glb, joints.glb, and muscular.glb. These
+files are fetched at runtime from the pinned nqwrc/3d-anatomy revision listed
+in ../../config/model-assets.js. Their source is not bundled in this repository.
 
-The work as distributed is non-commercial (CC BY-NC-SA 4.0). See LICENSE for
-which components impose that restriction.
+REQUIRED ATTRIBUTIONS
+---------------------
 
+The upstream model notice requires both of these attribution strings wherever
+the models or adapted material derived from them are redistributed:
 
-1. REQUIRED VERBATIM ATTRIBUTIONS
----------------------------------
+    BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan
 
-public/models/License.txt asks that content copied or derived from the models
-be attributed as follows. Lines 9 and 11 of that file, quoted exactly:
+    Z-Anatomy - The open source atlas of anatomy - CC-BY-SA 4.0
 
-    -"BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan"
+The application adds structure mapping and grouping, display colors, joint
+positioning, movement visualization, and modified ankle trajectories. The
+ankle geometry cache is derived from the selected models. Its changes and
+license are described in ../../CREDITS_AND_LICENSES.md and
+../../assets/ankle-motion/NOTICE.md.
 
-    -"Z-Anatomy - The open source atlas of anatomy - CC-BY-SA 4.0"
+SCOPE NOTE
+----------
 
-Both strings must appear wherever the models, or renderings derived from them,
-are redistributed.
+The complete upstream model library includes additional files and components
+not used by this application. Its separate inner-ear and kidney components
+have non-commercial terms; see MODEL_LICENSE.txt and UPSTREAM_LICENSE. This
+notice does not grant permission to redistribute those unused models.
 
+For the license of ATLASCEND's own source code and educational material, see
+../../LICENSE.md. For all other software and data, see
+../../CREDITS_AND_LICENSES.md and the accompanying license files.
 
-2. ADDITIONAL EMBEDDED MODELS
------------------------------
+SOURCE LINKS
+------------
 
-The upstream notice (public/models/License.txt, lines 30 to 33) lists these
-models as included and adapted. Their attribution strings, as written there:
-
-    "Brainder" and "White matter" from the University of Washington
-
-    "Cranial Nerves and Foramina - by University of Dundee, CAHID - CC-BY 4.0"
-
-    "Anatomy of the Inner Ear - by University of Dundee School of Medicine - CC-BY-NC-SA 4.0"
-
-    "Kidney - by lissiecowley - CC-BY-NC 4.0"
-
-No licence is stated upstream for "Brainder" and "White matter"; none is
-asserted here on their behalf.
-
-
-3. TEXT OF THE STRUCTURE DEFINITIONS
-------------------------------------
-
-    Definitions of the anatomical structures: Wikipedia contributors,
-    CC BY-SA 3.0 and GFDL - https://en.wikipedia.org/wiki/Wikipedia:Copyrights
-
-The definitions come mainly from Wikipedia with very few modifications.
-
-
-4. SOFTWARE USED
-----------------
-
-    three.js - MIT Licence - https://threejs.org/
-    Draco decoder (bundled with three.js, in public/draco/) - Apache Licence 2.0
-    Vite - MIT Licence - https://vite.dev/
-    vite-plugin-glsl - MIT Licence
-
-The models were exported from the Z-Anatomy Blender file. Blender's own licence
-is included in the upstream 'Anatomy Blender' distribution.
-
-
-5. LINKS TO THE SOURCES
------------------------
-
-    BodyParts3D  https://lifesciencedb.jp/bp3d/
-    Z-Anatomy    https://www.z-anatomy.com/
-    Wikipedia    https://en.wikipedia.org/wiki/Wikipedia:Copyrights
+BodyParts3D  https://lifesciencedb.jp/bp3d/
+Z-Anatomy    https://www.z-anatomy.com/
+nqwrc        https://github.com/nqwrc/3d-anatomy
