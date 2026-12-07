@@ -1,33 +1,45 @@
-# ATLASCEND — Kinesiology (BETA)
+# ATLASCEND Kinesiology (BETA)
 
-On the Shoulders of Giants. Beyond the Atlas.
+**On the Shoulders of Giants. Beyond the Atlas.**
 
-学生の学習・授業での教育利用のための3D教材です。v0.3.0-beta.1は、確認済みのHip／KneeにAnkleを追加した配布版です。モデルの動態は教育用の可視化であり、実測筋力や組織ひずみの計算ではありません。
+巨人の肩に立ち、知の地図のその先へ。
 
-## 配布と利用方針
+ATLASCEND Kinesiology is a browser-based 3D teaching tool for exploring human anatomy and kinesiology. It is intended for students and educators in free, non-commercial teaching and independent study.
 
-配布されたURLをHTTPS対応のブラウザで開いて使います。ページには検索除外を設定していますが、認証による閲覧制限はありません。URLを知る人はアクセスできます。授業外への共有は控えてください。リポジトリの公開範囲とページの検索除外は別の設定です。
+## What the application does
 
-独自プログラム・教材・ブランドに一般的な再利用許諾は追加しません。[利用方針](TERMS_OF_USE.md)・[権利の区分](LICENSE.md)・[クレジット](CREDITS_AND_LICENSES.md)を参照してください。第三者素材の元ライセンスに基づく権利は制限しません。
+- **Mode 1 — Anatomy:** explore the whole body or focus on a selected region, then show or hide individual structures.
+- **Mode 2 — Joint Kinesiology:** inspect selected joint positions and illustrative movement of bones, muscles, ligaments, and cartilage.
+- **Browser-based:** runs on desktop and mobile browsers and can be added to a device home screen. The 3D anatomy models are fetched from a pinned upstream revision, so an internet connection is required.
 
-## 操作
+This is a beta educational visualization. It does not calculate measured muscle force or tissue strain and is not a clinical assessment, diagnostic, or treatment tool.
 
-Mode 1はAnatomy、Mode 2はJoint Kinesiology。FocusはWhole Body / Hip / Knee / Ankle。モード切替でカメラ・Focus・組織表示を維持し、Whole Bodyは意図的なホーム操作です。組織表示はON / Fade / OFF。Hip/Knee/Ankleの一括表示、個別表示、フローティング操作を同期します。Autoで選択した関節運動を往復します。
+## Distribution and access
 
-ヘッダーは左のパネル列に収め、PCの3D領域は画面上端まで使用します。クレジットは左下のCreditsから別タブで開きます。
+The published site has no sign-in or class-level access control. Anyone with its URL may be able to open it; `noindex` settings do not make it private. The preferred audience is students and educators, while actual access follows the hosting configuration.
 
-## モデルと通信
+The original application code, original teaching material, and ATLASCEND branding are not offered under an open-source or general reuse license. Their public visibility does not grant permission to modify, republish, redistribute, or reuse those original portions. Third-party components keep their own licenses; see the credits and notices.
 
-使用するモデルはskeletal / joints / muscularの3ファイルのみ。確認済みの上流コミットとSHA-256を[config/model-assets.js](config/model-assets.js)に固定し、読み込み時に検証します。元GLBは同梱せず外部配信元から取得します。Ankleの運動表示用の派生頂点・法線データはassets/ankle-motionに同梱し、Ankleを選んだときに読み込みます。最初の読み込みにはインターネット接続が必要です。Three.jsとDracoは同梱しています。教材自体に広告・アクセス解析・入力情報の送信機能はありません。
+See [LICENSE.md](LICENSE.md) for the rights by component, [TERMS_OF_USE.md](TERMS_OF_USE.md) for the purpose and conditions of use, and [CREDITS_AND_LICENSES.md](CREDITS_AND_LICENSES.md) for source, changes, and third-party notices. The user-facing [Credits & use page](credits.html) is included in the app.
 
-## ローカル起動
+## Anatomy model sources
 
-Node.jsを用意し、フォルダー内で npm run serve を実行して http://127.0.0.1:8080/ を開きます。ファイルを直接開く形式ではありません。保存済みの.cache内GLBがある場合も同じハッシュで検証します。
+The app fetches only `skeletal.glb`, `joints.glb`, and `muscular.glb` from the pinned `nqwrc/3d-anatomy` revision in [`config/model-assets.js`](config/model-assets.js). It checks file size and SHA-256 before loading. The full upstream model collection has additional components and restrictions; its other models are not requested by this application. `assets/ankle-motion/` contains ankle trajectories derived from the selected models and carries its own source notice.
 
-## 検証・保全
+## Run locally
 
-npm ci → npm run check → npm test。実モデルのブラウザ検証はWindows EdgeとPlaywrightを使用します。配布版の準備と検証は[STUDENT_DISTRIBUTION_FIX](docs/STUDENT_DISTRIBUTION_FIX.md)を参照してください。過去の試作記録はdocs内の履歴であり、現在の操作説明ではありません。
+Install Node.js, run `npm ci`, then start the local server:
 
-今回のFIXは確認済み教材表示の保全を意味し、生体接触・張力解析の認証ではありません。以前からの全筋短縮検査の半腱様筋の方向変化条件は別途の既知課題として残しています。承認済み筋走行の再変更は行いません。
+```powershell
+npm run serve
+```
 
-既存のhip-kinesiologyおよびatlascend-brainのサイト・リポジトリは変更しません。legacy/hipは参照用で、学生用Pages配信から除外しています。
+Open <http://127.0.0.1:8080/>. Do not open `index.html` directly as a `file://` URL; the browser must serve it over HTTP or HTTPS for module loading and model verification.
+
+## Build the student site
+
+Run `npm run build:student`. It prepares `dist/student-site/`. Deploy the contents of that folder together at the site root. Keep the credits page and all license/notice files with the application. The models are fetched from upstream at runtime; do not add the complete upstream model library to the package without reviewing its separate licenses.
+
+## Project and release notes
+
+This is the `kharuyama-lab/kinesiology-atlas` project. The public release and local development sources are distinct from the separate Brain and Hip projects. Past implementation and verification notes are under `docs/`; they are historical records and do not replace the current license files.

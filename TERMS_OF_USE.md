@@ -1,11 +1,25 @@
-# 学習・教育目的の利用
+# ATLASCEND Kinesiology: purpose and use
 
-ATLASCEND — Kinesiology (BETA)は、配布を受けた学生の学習および授業での教育利用を目的とする教材です。提供された教材の閲覧・操作と、この目的のための学習利用を認めます。授業外へのURL・配布ファイルの共有は控えてください。
+## What this application is
 
-独自プログラム、独自教材、ATLASCENDブランドについて、改変版の公開、再配布、別サービスへの転用、商用利用の追加許諾は行いません。必要な場合は権利者の許可を得てください。ウェブ上で閲覧できることは一般的な再利用許諾を意味しません。
+ATLASCEND Kinesiology is a browser-based 3D learning tool for anatomy and kinesiology. Mode 1 presents anatomical structures; Mode 2 presents selected joint and movement visualizations. It is intended for students and educators to explore relationships among bones, muscles, joints, and movement in coursework and independent study.
 
-この方針は、BodyParts3D / Z-Anatomyなどの第三者コンテンツが元のライセンスで認める利用を制限しません。解剖モデルやそのレンダリングを利用・配布する際は、元のライセンス、クレジット、継承条件に従ってください。第三者ソフトウェアの権利も各ライセンスに従います。
+The application is a beta educational visualization. Motion, muscle, and ligament behavior is schematic; it does not report measured muscle force, validated tissue strain, clinical joint mechanics, or a person's examination result. Do not use it to diagnose, select treatment, or make clinical decisions.
 
-本教材の動き・色・靭帯の強調は教育用の可視化であり、実測筋力・組織ひずみ・診断結果を表すものではありません。
+## Intended audience and access
 
-検索除外は閲覧制限ではありません。配布先の認証・アクセス制御がない場合、URLを入手した人は閲覧できます。実際の配布範囲は配布サーバーの設定に従います。
+The intended use is free, non-commercial learning and teaching. The published site does not require sign-in or restrict access to a named class. Anyone who obtains the URL may be able to view it; search-exclusion settings are not access control. Actual availability depends on the hosting service.
+
+## Reuse and redistribution
+
+The original application code and original teaching material are not offered under an open-source or general reuse license. The educational use described above does not grant permission to copy, modify, republish, redistribute, or reuse those original portions in another service. This statement does not limit rights granted by third-party licenses, which are listed separately.
+
+Anatomy model assets, derived geometry, software, and reference data have separate licenses or notices. Their permissions and required credits are listed in [CREDITS_AND_LICENSES.md](CREDITS_AND_LICENSES.md) and [credits.html](credits.html). Nothing in this page replaces or narrows third-party licenses. The ATLASCEND name, logo, icon artwork, and brand assets are not licensed for reuse here.
+
+## External services and model delivery
+
+The browser downloads the selected anatomy models from the pinned upstream GitHub source at runtime, so an internet connection is required. The report button opens a separate Google Form. Information entered into that form is handled by the form and its owner, not by this application page.
+
+## Availability
+
+This beta is provided as-is, without a guarantee of uninterrupted availability or fitness for a particular purpose. The model and movement illustrations are educational aids and may be revised as the application develops.

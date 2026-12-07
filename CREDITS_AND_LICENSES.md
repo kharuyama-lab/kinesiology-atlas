@@ -1,32 +1,44 @@
-# Credits / licenses
+# Credits and license scope
 
-閲覧用の一覧は [credits.html](credits.html)。独自部分は [LICENSE.md](LICENSE.md) と [学習・教育目的の利用方針](TERMS_OF_USE.md) を参照してください。第三者コンテンツの既存の権利は制限しません。
+This file describes the components actually used by ATLASCEND Kinesiology. The application is a beta, browser-based educational 3D viewer for studying anatomy and joint movement. It is designed for free, non-commercial teaching and study; it is not a clinical measurement or decision tool.
 
-## Required anatomy attributions
+The original application code, original teaching material, and ATLASCEND branding are not offered under an open-source or general reuse license. No CC BY-NC-SA or other general reuse license has been granted for those original portions. Their visibility on a public site or repository does not add permission to modify, republish, redistribute, or reuse them. The licenses listed below apply only to the identified third-party components and data; they do not license the application as a whole. See [LICENSE.md](LICENSE.md), [TERMS_OF_USE.md](TERMS_OF_USE.md), and the user-facing [credits page](credits.html).
 
-BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan
+## Anatomy models used at runtime
 
-Z-Anatomy - The open source atlas of anatomy - CC-BY-SA 4.0
+The application requests exactly three web GLB files from the pinned `nqwrc/3d-anatomy` revision `8ca3b7421bcfbe88b85859eb1983d5cf79f21749`:
 
-元の指定と全体配布条件は `third_party/3d-anatomy/` に原文で保持。表示に使う3ファイルと確認版は `config/model-assets.js` に固定し、読み込み時にSHA-256を照合します。名称対応、配色、肢位、関節運動、教育用の筋・靭帯変形を加えています。
+- `skeletal.glb`
+- `joints.glb`
+- `muscular.glb`
 
-- Z-Anatomy 3D Atlas: https://www.z-anatomy.com/
-- Original BodyParts3D project: https://lifesciencedb.jp/bp3d/
-- Public web GLB derivative: https://github.com/nqwrc/3d-anatomy and https://nqwrc.github.io/3d-anatomy/
-- Original GLB files are fetched from the upstream site at runtime. `assets/ankle-motion/` contains modified ankle vertex trajectories derived from those pinned models; the original anatomy credits and license conditions also apply to this geometry cache. See its `NOTICE.md`.
-- Upstream license summary: models derive from BodyParts3D (CC BY-SA 2.1 JP), Z-Anatomy (CC BY-SA 4.0). Upstream's complete compilation contains two non-commercial components (inner ear and kidney) and is distributed as CC BY-NC-SA 4.0; see its LICENSE, NOTICE, public/models/License.txt, and attribution requirements before mirroring or redistributing models.
-- Three.js https://threejs.org/ MIT License, pinned 0.160.0 runtime bundled under `vendor/three`; license included.
-- Draco decoders https://google.github.io/draco/ Apache-2.0, bundled from the pinned Three.js package; license included under `vendor/three/draco`.
-- Legacy Hip copy is derived from the user's previously developed educational module; it is isolated and does not modify the deployed source.
-- OpenSim Gait2392 knee trajectory excerpts: CC BY 3.0, Delp/Loan/Hoy/Zajac/Topp/Rosen/Thelen/Anderson/Seth. Source revision, coordinate changes, attribution and limits: `docs/ROLL_SLIDE_REVIEW.md`.
-- SIMM spline algorithm ported from OpenSim/Common/SimmSpline.cpp, Peter Loan / Stanford University and Authors, Apache-2.0. License and notice: `vendor/opensim`.
+The model bytes and SHA-256 digests are recorded in [`config/model-assets.js`](config/model-assets.js). The cached local copies used for review match those values. The application checks downloaded files against the same values before loading them. It does not request the other files in the upstream model library, including `nervous.glb` and `visceral.glb`.
 
-Content is for teaching anatomical relationships. Movements/ligament tables are schematic, not clinical diagnosis, validated force estimation or quantitative tissue strain.
+The upstream notice identifies BodyParts3D and Z-Anatomy as sources of the selected anatomy geometry and requires these exact attributions:
 
-## ATLASCEND identity
+> BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan
+>
+> Z-Anatomy - The open source atlas of anatomy - CC-BY-SA 4.0
 
-ATLASCEND — Kinesiology (BETA). On the Shoulders of Giants. Beyond the Atlas.
+The upstream license summary states that the remainder of its model library, with the two non-commercial components excluded, may be redistributed under CC BY-SA 4.0. The three files used here match the recorded size and SHA-256 for the pinned revision and are outside the two identified files. The ankle-motion cache contains geometry derived from these models. Any distribution of adapted upstream model material must still meet the source attribution and ShareAlike conditions; those upstream conditions do not license the separate application code, original teaching material, or ATLASCEND branding.
 
-巨人の肩に立ち、知の地図のその先へ。
+The complete upstream library is a different scope: its `nervous.glb` includes inner-ear meshes under CC BY-NC-SA 4.0 and its `visceral.glb` includes a kidney mesh under CC BY-NC 4.0. The upstream project therefore labels its complete library non-commercial. Those two files are not requested by this application. Do not copy the full upstream library under the terms for this selected subset. See the pinned upstream [README and license summary](https://github.com/nqwrc/3d-anatomy/blob/8ca3b7421bcfbe88b85859eb1983d5cf79f21749/README.md) and the retained source notices in [`third_party/3d-anatomy/`](third_party/3d-anatomy/).
 
-The header and application icon use the user-provided, approved Kinesiology asset from the 2026-11-04 brand handover. The cube, orbital ring and knee symbol are preserved without regeneration. Brand artwork is separate from the third-party anatomy/model licenses above; no additional artwork license is inferred.
+### Changes made to the anatomy presentation
+
+The application adds structure-name mapping and grouping, color and visibility controls, joint positioning, camera and focus behavior, movement animation, and educational ligament and muscle visualization. The ankle geometry cache contains modified vertex trajectories and display normals. These are educational changes, not measured forces, validated tissue strain, or clinical output.
+
+## Other software and reference data
+
+| Component | Use in this application | License / notice |
+| --- | --- | --- |
+| Three.js 0.160.0 | 3D rendering | MIT; [`vendor/three/LICENSE`](vendor/three/LICENSE) |
+| Draco decoder | Decoding compressed model geometry | Apache License 2.0; [`vendor/three/draco/LICENSE`](vendor/three/draco/LICENSE) |
+| OpenSim SIMM spline algorithm | JavaScript spline implementation | Apache License 2.0; [`vendor/opensim/LICENSE`](vendor/opensim/LICENSE) and [`NOTICE`](vendor/opensim/NOTICE) |
+| OpenSim Gait2392 reference trajectory excerpt | Reference data for a reviewed knee-motion path; the default display now uses a separately reviewed mesh-derived contact path | CC BY 3.0; [`third_party/opensim/GAIT2392_DATA_NOTICE.txt`](third_party/opensim/GAIT2392_DATA_NOTICE.txt) |
+
+The source notices are included with the student distribution. Other upstream `nqwrc/3d-anatomy` components, including its descriptive lexicon and brain, nerve, inner-ear, and kidney models, are not loaded by this application.
+
+## ATLASCEND name and artwork
+
+The ATLASCEND name, wordmark, approved application icon, and brand artwork are not licensed for reuse here and do not imply endorsement by kharuyama-lab.
