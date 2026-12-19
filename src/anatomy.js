@@ -79,8 +79,8 @@ const bodyTendonsAndAponeuroses=[
 // four focus tags intentionally overlap at shared joints and muscle origins.
 const upperLimbMuscles=[
  ['Rhomboid major muscle','大菱形筋','scapularGirdle spinal'],['Rhomboid minor muscle','小菱形筋','scapularGirdle spinal'],['Latissimus dorsi muscle','広背筋','scapularGirdle shoulder spinal'],
- ['Ascending part of trapezius muscle','僧帽筋・上行部','scapularGirdle spinal'],['Transverse part of trapezius muscle','僧帽筋・横行部','scapularGirdle spinal'],['Descending part of trapezius muscle','僧帽筋・下行部','scapularGirdle spinal'],
- ['Serratus anterior muscle','前鋸筋','scapularGirdle spinal'],['Subclavius muscle','鎖骨下筋','scapularGirdle'],['Levator scapulae','肩甲挙筋','scapularGirdle body'],
+ ['Ascending part of trapezius muscle','僧帽筋・上行部','scapularGirdle shoulder spinal'],['Transverse part of trapezius muscle','僧帽筋・横行部','scapularGirdle shoulder spinal'],['Descending part of trapezius muscle','僧帽筋・下行部','scapularGirdle shoulder spinal'],
+ ['Serratus anterior muscle','前鋸筋','scapularGirdle shoulder spinal'],['Subclavius muscle','鎖骨下筋','scapularGirdle'],['Levator scapulae','肩甲挙筋','scapularGirdle body'],
  ['Acromial part of deltoid muscle','三角筋・肩峰部','scapularGirdle shoulder'],['Clavicular part of deltoid muscle','三角筋・鎖骨部','scapularGirdle shoulder'],['Scapular spinal part of deltoid muscle','三角筋・肩甲棘部','scapularGirdle shoulder'],
  ['Supraspinatus muscle','棘上筋','scapularGirdle shoulder'],['Infraspinatus muscle','棘下筋','scapularGirdle shoulder'],['Subscapularis muscle','肩甲下筋','scapularGirdle shoulder'],['Teres minor muscle','小円筋','scapularGirdle shoulder'],['Teres major muscle','大円筋','scapularGirdle shoulder'],
  ['Clavicular head of pectoralis major muscle','大胸筋・鎖骨部','shoulder'],['Sternocostal head of pectoralis major muscle','大胸筋・胸肋部','shoulder'],['(Abdominal part of pectoralis major muscle)','大胸筋・腹部','shoulder'],['Pectoralis minor muscle','小胸筋','scapularGirdle shoulder'],
@@ -99,6 +99,9 @@ const upperLimbLigaments=[
  ['Coracohumeral ligament.r','烏口上腕靭帯','shoulder'],['Superior glenohumeral ligament.r','上関節上腕靭帯','shoulder'],['Middle glenohumeral ligament.r','中関節上腕靭帯','shoulder'],['Inferior glenohumeral ligament.r','下関節上腕靭帯','shoulder'],['Transverse humeral ligament.r','上腕横靭帯','shoulder'],
  ['Annular ligament of radius.r','橈骨輪状靭帯','elbow'],['Radial collateral ligament.r','橈側側副靭帯','elbow'],['Ulnar collateral ligament.r','尺側側副靭帯','elbow'],
  ['Palmar radio-ulnar ligament.r','掌側橈尺靭帯','wristHand'],['Dorsal radiocarpal ligament.r','背側橈骨手根靭帯','wristHand'],['Radial collateral ligament of wrist joint.r','橈側手根側副靭帯','wristHand'],['Ulnar collateral ligament of wrist joint.r','尺側手根側副靭帯','wristHand'],
+ ['Collateral metacarpophalangeal ligaments.r','中手指節関節側副靭帯','wristHand'],
+ ['Collateral interphalangeal ligaments of hand.r','指節間関節側副靭帯','wristHand'],
+ ['Palmar interphalangeal ligaments.r','指節間関節掌側靭帯','wristHand'],
  ['Radiate carpal ligament.r','手根骨間放射状靭帯','wristHand'],['Radioscaphocapitate ligament.r','橈舟有頭骨靭帯','wristHand'],['Ulnolunate ligament.r','尺月状骨靭帯','wristHand'],['Ulnotriquetral ligament.r','尺三角骨靭帯','wristHand'],['Ulnocapitate ligament.r','尺有頭骨靭帯','wristHand'],['Pisotriquetral ligament.r','豆状三角骨靭帯','wristHand']
 ].map(([name,jp,focus])=>[name,jp,'ligament',focus]);
 const ankleTendonSheaths=[
@@ -157,7 +160,7 @@ const spinalPelvicLigaments=[
  ['Superior pubic ligament','恥骨上靭帯'],['Inferior pubic ligament','恥骨下靭帯'],
  ['Inguinal ligament.l','鼠径靭帯（左）'],['Inguinal ligament.r','鼠径靭帯（右）']
 ].map(([name,jp])=>[name,jp,'ligament','spinal']);
-export const tissues = [
+const tissueRows = [
  ...spinalLigaments.map(([name,jp])=>[name,jp,'ligament','spinal']),
  ...spinalDiscs,
  ...pairedSpinalMuscles(spinalErectors),
@@ -174,7 +177,7 @@ export const tissues = [
  ...bodyFascia,
  ...ankleLigaments.map(([name,jp])=>[name,jp,'ligament','ankle']),
  ...ankleRetinacula.map(([name,jp])=>[name,jp,'ligament','ankle']),
- ...ankleMuscles.filter(([name])=>!/gastrocnemius|Calcaneal tendon/.test(name)).map(([name,jp])=>[name,jp,/tendon/i.test(name)?'tendon':'muscle','ankle']),
+ ...ankleMuscles.filter(([name])=>!/gastrocnemius|Calcaneal tendon/.test(name)).map(([name,jp])=>[name,jp,/tendon/i.test(name)?'tendon':'muscle',name==='Plantaris muscle.r'?'knee ankle':'ankle']),
  ...ankleStaticMuscles.map(([name,jp])=>[name,jp,'muscle','ankle']),
  ['Rectus femoris muscle.r','大腿直筋','muscle','hip knee'],
  ['Vastus medialis muscle.r','内側広筋','muscle','knee'],
@@ -220,6 +223,12 @@ export const tissues = [
  ['Ischiofemoral ligament.r','坐骨大腿靭帯','ligament','hip'],
  ['Pubofemoral ligament.r','恥骨大腿靭帯','ligament','hip']
 ];
+const merged=new Map();
+for(const [name,jp,kind,tags] of tissueRows){
+ const old=merged.get(name);
+ merged.set(name,[name,jp,kind,[...new Set([...(old?.[3]||'').split(' '),...tags.split(' ')].filter(Boolean))].join(' ')]);
+}
+export const tissues=[...merged.values()];
 export const tissueByName=new Map(tissues.map(t=>[t[0],t]));
 export const nextVisibility=state=>({on:'fade',fade:'off',off:'on'})[state]||'on';
 export const bulkGroup=(name,kind)=>/cartilage|intervertebral disc/i.test(name)||['ligament','disc','meniscus','tendon','tendonSheath','aponeurosis','fascia'].includes(kind)?'connective':kind==='bone'?'bone':'muscle';

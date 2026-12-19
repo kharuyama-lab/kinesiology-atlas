@@ -48,4 +48,4 @@ const legacyHipGroups={
  er:{label:'外旋筋群',primary:['glutMax','piriformis','quadratus','obturatorIn','obturatorEx','gemSup','gemInf','iliacus','psoas','sartorius'],secondary:['glutMed','glutMin'],note:'中・小殿筋は後部線維が関与（全筋メッシュによる代用）'},
  ir:{label:'内旋筋群',primary:['glutMed','glutMin','tfl'],secondary:[],note:'中・小殿筋は主に前部線維（全筋メッシュによる代用）'}
 };
-export const hipMuscleGroups=Object.fromEntries(Object.entries(legacyHipGroups).map(([key,g])=>[key,{label:g.label.replace('筋群',''),names:[...g.primary,...g.secondary].map(k=>names[k])}]));
+export const hipMuscleGroups=Object.fromEntries(Object.entries(legacyHipGroups).map(([key,g])=>[key,{label:g.label.replace('筋群',''),names:[...g.primary,...g.secondary].map(k=>names[k]),fadeNames:g.secondary.map(k=>names[k]),note:g.note}]));

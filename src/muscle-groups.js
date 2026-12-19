@@ -61,7 +61,17 @@ const spinal={
 };
 export function spinalMotionMuscleGroups(region,motion,value,effort='quiet'){
  const result={};
- const add=group=>{result[group[0]]=group[1];};
+ const add=([key,g])=>{
+  const accessory={
+   'spinal-action-neck-flex':['Scalenus anterior muscle.r','Scalenus medius muscle.r'],
+   'spinal-action-neck-ext':['Descending part of trapezius muscle.r','Levator scapulae.r'],
+   'spinal-action-forced-inspiration':['Scalenus anterior muscle.r','Scalenus medius muscle.r','Sternocleidomastoid muscle.r','Serratus anterior muscle.r','Serratus posterior superior muscle.r']
+  };
+  if(accessory[key])g.fadeNames=both(accessory[key]);
+  if(key==='spinal-action-neck-ext')g.note='僧帽筋・肩甲挙筋は肩甲帯が固定されたときの条件付きの寄与です。';
+  if(key==='spinal-action-forced-inspiration')g.note='補助吸気筋の寄与は呼吸負荷や肩甲帯固定の条件によって変化します。';
+  result[key]=g;
+ };
  if(region==='neck'){
   if(motion==='flex'){
    add(makeGroup('spinal-action-neck-flex','頸部屈筋群','頸部屈曲筋群 / Cervical flexors',both(cervicalFlexors)));
@@ -108,3 +118,70 @@ export function spinalRegionMuscleGroups(region,effort='quiet'){
  return spinalMotionMuscleGroups('thorax','breath',50,effort);
 }
 export const muscleGroups={hip:hipMuscleGroups,knee,ankle,spinal,...upperLimb};
+
+// Classroom display categories, not activation or force estimates.
+// Support is a conditional direct action. Cooperation is a distinct
+// scapular/stabilizing role shown at the same opacity, not a GH action.
+function roles(group,{fade=[],cooperation=[],note=''}={}){
+ group.fadeNames=[...new Set([...(group.fadeNames||[]),...fade,...cooperation])];
+ group.cooperationNames=[...new Set(cooperation)];
+ group.names=[...new Set([...group.names,...group.fadeNames])];
+ if(note)group.note=note;
+}
+const apply=(region,def)=>{for(const [key,opts] of Object.entries(def))roles(region[key],opts);};
+const elevationCooperation=['Serratus anterior muscle.r','Descending part of trapezius muscle.r','Ascending part of trapezius muscle.r','Transverse part of trapezius muscle.r'];
+const biceps=['Long head of biceps brachii.r','Short head of biceps brachii.r'];
+const cUlnar=['Humeral head of flexor carpi ulnaris.r','Ulnar head of flexor carpi ulnaris.r'];
+const eUlnar=['Humeral head of extensor carpi ulnaris.r','Ulnar head of extensor carpi ulnaris.r'];
+const digitalFlex=['Humero-ulnar head of flexor digitorum superficialis.r','Radial head of flexor digitorum superficialis.r','Flexor digitorum profundus.r','Flexor pollicis longus.r'];
+const digitalExt=['Extensor digitorum.r','Extensor indicis.r','Extensor digiti minimi.r','Extensor pollicis longus.r','Extensor pollicis brevis.r'];
+const intrinsicIp=['Lumbrical muscles of hand.r','Dorsal interossei muscles of hand.r','Palmar interossei muscles.r'];
+
+apply(upperLimb.scapularGirdle,{
+ elevation:{fade:['Rhomboid major muscle.r','Rhomboid minor muscle.r']},
+ depression:{fade:['Latissimus dorsi muscle.r'],note:'広背筋は上肢が固定された条件などで肩甲帯の下制を補助します。'},
+ protraction:{fade:['Pectoralis minor muscle.r']},
+ retraction:{fade:['Ascending part of trapezius muscle.r','Descending part of trapezius muscle.r']},
+ upwardRotation:{cooperation:['Transverse part of trapezius muscle.r']},
+ downwardRotation:{}
+});
+apply(upperLimb.shoulder,{
+ flex:{fade:['Coracobrachialis muscle.r',...biceps,'Acromial part of deltoid muscle.r','Supraspinatus muscle.r','Subscapularis muscle.r','Infraspinatus muscle.r','Sternocostal head of pectoralis major muscle.r'],cooperation:elevationCooperation,note:'腱板・大胸筋胸肋部の補助は線維と挙上角度によります。僧帽筋・前鋸筋は肩甲帯の協調筋です。'},
+ ext:{fade:['Long head of triceps brachii.r','Teres minor muscle.r','Infraspinatus muscle.r','Sternocostal head of pectoralis major muscle.r'],note:'大胸筋胸肋部は挙上位から戻す方向、棘下筋は主に下部線維の寄与です。'},
+ abd:{fade:['Clavicular part of deltoid muscle.r','Scapular spinal part of deltoid muscle.r','Infraspinatus muscle.r','Teres minor muscle.r','Subscapularis muscle.r','Clavicular head of pectoralis major muscle.r'],cooperation:elevationCooperation,note:'三角筋後部や腱板の補助の向き・大きさは角度と線維で変わります。僧帽筋・前鋸筋は肩甲帯の協調筋です。'},
+ add:{fade:['Clavicular head of pectoralis major muscle.r','Coracobrachialis muscle.r','Long head of triceps brachii.r']},
+ er:{fade:['Scapular spinal part of deltoid muscle.r','Supraspinatus muscle.r'],note:'棘上筋の回旋作用は線維・肢位によって変わります。'},
+ ir:{fade:['Clavicular part of deltoid muscle.r']}
+});
+apply(upperLimb.elbow,{
+ flex:{fade:['Superficial head of pronator teres.r','Extensor carpi radialis longus.r','Flexor carpi radialis.r','Supinator.r'],note:'円回内筋は上腕頭、回外筋は上腕骨起始部の条件依存の寄与です。'},
+ ext:{fade:['Anconeus muscle.r']},
+ pronation:{fade:['Brachioradialis muscle.r','Flexor carpi radialis.r',...cUlnar,...eUlnar],cooperation:['Anconeus muscle.r'],note:'腕橈骨筋は肢位により中間位へ戻す方向を補助。尺側手根屈筋・伸筋の寄与は終末域などに限定。肘筋は尺骨の制御。'},
+ supination:{fade:['Brachioradialis muscle.r',...cUlnar,...eUlnar],note:'腕橈骨筋は肢位により中間位へ戻す方向を補助し、尺側手根屈筋・伸筋の寄与は終末域などに限られます。'}
+});
+Object.assign(upperLimb.wristHand,{
+ wristRadial:{label:'橈屈',title:'手関節橈屈 / Radial deviation',names:['Flexor carpi radialis.r','Extensor carpi radialis longus.r','Extensor carpi radialis brevis.r']},
+ wristUlnar:{label:'尺屈',title:'手関節尺屈 / Ulnar deviation',names:[...cUlnar,...eUlnar]}
+});
+apply(upperLimb.wristHand,{
+ wristFlex:{fade:['Palmaris longus muscle.r',...digitalFlex]},
+ wristExt:{fade:digitalExt},
+ wristRadial:{fade:['Abductor pollicis longus.r','Extensor pollicis brevis.r']},
+ wristUlnar:{},
+ fingerFlex:{fade:intrinsicIp,cooperation:['Extensor carpi radialis longus.r','Extensor carpi radialis brevis.r',...eUlnar],note:'虫様筋・骨間筋が屈曲を補助するのはMP関節。手関節伸筋は握りの固定・安定化で、指の屈曲筋ではありません。'},
+ fingerMcpExt:{},
+ fingerIpExt:{note:'虫様筋・骨間筋はIP伸展に協調して作用し、MPでは屈曲方向です。'}
+});
+apply(knee,{
+ flex:{fade:['Sartorius muscle.r','Gracilis muscle.r','Popliteus muscle.r','Medial head of gastrocnemius.r','Lateral head of gastrocnemius.r','Plantaris muscle.r','Calcaneal tendon.r'],note:'腓腹筋・足底筋は二関節筋で、踵骨腱は付随表示です。'},
+ ir:{fade:['Sartorius muscle.r','Gracilis muscle.r','Popliteus muscle.r'],note:'下腿の回旋は屈曲位での作用を示します。'},
+ er:{note:'下腿の回旋は屈曲位での作用を示します。'}
+});
+apply(ankle,{
+ dorsiflex:{fade:['Fibularis tertius muscle.r','Extensor hallucis longus.r','Extensor digitorum longus.r']},
+ plantarflex:{fade:['Plantaris muscle.r','Calcaneal tendon.r','Tibialis posterior muscle.r','Fibularis longus muscle.r','Fibularis brevis muscle.r','Flexor hallucis longus.r','Flexor digitorum longus.r'],note:'踵骨腱は筋の収縮部ではなく付随表示です。'},
+ pronation:{fade:['Fibularis tertius muscle.r','Extensor digitorum longus.r'],note:'主に外返し成分を示します。回内は複合運動です。'},
+ supination:{fade:['Flexor hallucis longus.r','Flexor digitorum longus.r','Extensor hallucis longus.r'],note:'主に内返し成分を示します。回外は複合運動です。'}
+});
+export const muscleActionLegend='ON＝主作用筋／Fade＝補助作用・協調（角度・肢位・負荷によって変化）。非表示は「作用しない」という意味ではありません。';
+export function presetMuscleState(group,name){return !group?.names.includes(name)?'off':group.fadeNames?.includes(name)?'fade':'on';}

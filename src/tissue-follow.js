@@ -8,7 +8,7 @@ function tree(points,depth=0){if(!points.length)return null;const axis=depth%3;p
 function distance2(node,p,best=Infinity){if(!node)return best;const d=p[node.axis]-node.p[node.axis],v=node.p;best=Math.min(best,(p[0]-v[0])**2+(p[1]-v[1])**2+(p[2]-v[2])**2);best=distance2(d<0?node.left:node.right,p,best);if(d*d<best)best=distance2(d<0?node.right:node.left,p,best);return best;}
 const clamp=x=>Math.max(0,Math.min(1,x));
 function closest(node,p,best={p:null,d2:Infinity}){if(!node)return best;const d2=p.reduce((s,v,i)=>s+(v-node.p[i])**2,0);if(d2<best.d2)best={p:node.p,d2};const delta=p[node.axis]-node.p[node.axis];best=closest(delta<0?node.left:node.right,p,best);if(delta*delta<best.d2)best=closest(delta<0?node.right:node.left,p,best);return best;}
-function smoothWeights(g,weights){const idx=g.index;if(!idx)return weights;let w=weights;for(let pass=0;pass<2;pass++){const sums=new Float32Array(w.length),counts=new Uint32Array(w.length);for(let k=0;k<idx.count;k+=3){const a=idx.getX(k),b=idx.getX(k+1),c=idx.getX(k+2);for(const [i,j,l] of [[a,b,c],[b,a,c],[c,a,b]]){sums[i]+=w[j]+w[l];counts[i]+=2;}}w=Float32Array.from(w,(v,i)=>counts[i]?.65*v+.35*sums[i]/counts[i]:v);}return w;}
+function smoothWeights(g,weights){const idx=g.index;if(!idx)return weights;let w=weights;for(let pass=0;pass<2;pass++){const sums=new Float32Array(w.length),counts=new Uint32Array(w.length);for(let k=0;k<idx.count;k+=3){const a=idx.getX(k),b=idx.getX(k+1),c=idx.getX(k+2);sums[a]+=w[b]+w[c];counts[a]+=2;sums[b]+=w[a]+w[c];counts[b]+=2;sums[c]+=w[a]+w[b];counts[c]+=2;}w=Float32Array.from(w,(v,i)=>counts[i]?.65*v+.35*sums[i]/counts[i]:v);}return w;}
 const smooth=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
 export class TissueFollower{
  constructor(){this.entries=[];this.version=0;this.hip=new Quaternion();this.knee=new Quaternion();this.lastUpdate=-Infinity;this.translation=new Vector3();this.patellaRotation=new Quaternion();this.patellaTranslation=new Vector3();}
@@ -19,7 +19,7 @@ export class TissueFollower{
   const pelvis=samples('Hip bone.r'),femur=samples('Femur.r'),tibia=samples('Tibia.r');const fibulaPoints=[];for(const mesh of getMeshes('Fibula.r').filter(Boolean)){mesh.updateWorldMatrix(true,false);const a=mesh.geometry.attributes.position;for(let i=0;i<a.count;i++)fibulaPoints.push(new Vector3().fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld).toArray());}const fibula=tree(fibulaPoints);
   // This follower owns only the legacy hip/knee soft tissues. Spinal tissues
   // have their own articulation and must never be reset or skinned here.
-  for(const [name,,kind,jointNames] of tissues){const joints=jointNames.split(' ').filter(j=>j==='hip'||j==='knee').join(' ');if(!joints||kind!=='muscle'&&!(kind==='ligament'&&joints==='hip'))continue;
+  for(const [name,,kind,jointNames] of tissues){const joints=jointNames.split(' ').filter(j=>j==='hip'||j==='knee').join(' ');if(!joints||kind!=='muscle'&&!(kind==='ligament'&&joints==='hip')&&!(kind==='tendon'&&name==='Calcaneal tendon.r'))continue;
    for(const mesh of getMeshes(name)){
     mesh.geometry=mesh.geometry.clone();mesh.updateWorldMatrix(true,false);
     const a=mesh.geometry.attributes.position,source=new Float32Array(a.array),world=new Float64Array(a.count*3),weights=new Float32Array(a.count*2),bonePins=new Float32Array(a.count),matrix=mesh.matrixWorld.clone();
@@ -64,6 +64,8 @@ export class TissueFollower{
  update(hip,knee,now=performance.now(),options={}){
   const translation=options.translation||new Vector3(),patellaRotation=options.patellaRotation||knee,patellaTranslation=options.patellaTranslation||translation;
   const changed=Math.abs((this.routeActive||0)-(options.kneeActive||0))>1e-9||this.translation.distanceToSquared(translation)>1e-16||this.patellaTranslation.distanceToSquared(patellaTranslation)>1e-16||this.patellaRotation.angleTo(patellaRotation)>1e-6||1-Math.abs(this.hip.dot(hip))>1e-12||1-Math.abs(this.knee.dot(knee))>1e-12;
+  // Release ownership even when the Knee/Ankle switch keeps the same pose.
+  for(const e of this.entries)if(options.excludeNames?.has(e.name))e.version=-1;
   const visibleDirty=this.entries.some(e=>e.mesh.visible&&!options.excludeNames?.has(e.name)&&e.version!==this.version);if(!changed&&!visibleDirty)return;
   if(changed){if(now-this.lastUpdate<33)return;this.lastUpdate=now;this.routeActive=options.kneeActive||0;this.translation.copy(translation);this.patellaRotation.copy(patellaRotation);this.patellaTranslation.copy(patellaTranslation);this.hip.copy(hip);this.knee.copy(knee);this.version++;}
   this.routes?.update(hip,knee,{translation,patellaRotation,patellaTranslation,flexion:options.flexion||0,kneeActive:options.kneeActive});
