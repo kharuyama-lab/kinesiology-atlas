@@ -221,7 +221,8 @@ const tissueRows = [
  ['Descending part of iliofemoral ligament.r','腸骨大腿靭帯・下行部','ligament','hip'],
  ['Transverse part of iliofemoral ligament.r','腸骨大腿靭帯・横行部','ligament','hip'],
  ['Ischiofemoral ligament.r','坐骨大腿靭帯','ligament','hip'],
- ['Pubofemoral ligament.r','恥骨大腿靭帯','ligament','hip']
+ ['Pubofemoral ligament.r','恥骨大腿靭帯','ligament','hip'],
+ ['Flexor retinaculum of wrist.r','手関節の屈筋支帯','ligament','wristHand']
 ];
 const merged=new Map();
 for(const [name,jp,kind,tags] of tissueRows){

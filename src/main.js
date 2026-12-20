@@ -1,3 +1,4 @@
+import {opponensName,wristRetinaculumName,StaticOpponensOrigin,OpponensWristFollower} from './opponens-origin.js?release=opponens-origin-r1';
 import {hasForearmRotation,prepareForearmRotation} from './forearm-rotation-v100.js';
 import {prepareLatMotion,makeLatOutlineGuides} from './shoulder-lat-motion-layer-v80.js';
 import {preparePairedReference} from './shoulder-lat-paired-review.js?v=63v';
@@ -155,14 +156,19 @@ function warmForearm(){
   muscleCourse.key=null;muscleCourseFrame();upperRenderDirty=true;
  }).catch(e=>{loadingForearm=false;console.warn('Could not load forearm deformation',e);});
 }
+const staticOpponens=new StaticOpponensOrigin();
+const wristOpponens=new OpponensWristFollower();
 function muscleCourseFrame(){
+ wristOpponens.restore();
  const region=mode==='kinesiology'&&Object.hasOwn(attachmentRegions,focus)?focus:null;
- if(!region){if(muscleCourse.region)muscleCourse.deactivate();return;}
+ if(!region){if(muscleCourse.region)muscleCourse.deactivate();if(staticOpponens.show(mode==='anatomy'))upperRenderDirty=true;return;}
+ if(staticOpponens.show(false))upperRenderDirty=true;
  muscleCourse.activate(region,attachmentRegions[region],tissues,registeredLayers[region],courseLigaments[region]);
  const angle=region==='hip'?rig.hip.quaternion.toArray().map(x=>x.toFixed(5)).join(','):motionValue.toFixed(2);
  muscleCourse.update(region+'|'+motion+'|'+angle);
+ if(region==='wristHand'&&wristOpponens.apply(motion+'|'+motionValue))upperRenderDirty=true;
 }
-const courseLigaments=Object.fromEntries(Object.keys(attachmentRegions).map(region=>[region,tissues.filter(([, ,kind,tags])=>kind==='ligament'&&tags.split(' ').includes(region)).map(([n])=>n)]));
+const courseLigaments=Object.fromEntries(Object.keys(attachmentRegions).map(region=>[region,tissues.filter(([n, ,kind,tags])=>kind==='ligament'&&n!==wristRetinaculumName&&tags.split(' ').includes(region)).map(([n])=>n)]));
 const hipPassiveNames=['Iliotibial tract.r',...Object.keys(HIP_LIGAMENT_ATTACHMENTS)];
 const hipMuscleExclusions={has:name=>hipPassiveNames.includes(name)||muscleCourse.ownedNames.has(name)};
 const ligamentFollower=new LigamentFollower();
@@ -204,7 +210,8 @@ function updateVisibility(){upperRenderDirty=true;
  for(const name of registered.keys()){
   const kind=category.get(name);
   let state;
-  if(modeSideIsOff(name,kind))state='off';
+  if(name===wristRetinaculumName&&(mode!=='anatomy'||focus!=='wristHand'))state='off';
+  else if(modeSideIsOff(name,kind))state='off';
   // Joint view filters to the focused joint, but must not override each
   // structure's ON/Fade/OFF state. Previously this branch forced every
   // matching structure ON, so the Hip bone control appeared to work in the
@@ -826,6 +833,7 @@ async function loadOne(name){const errs=[];for(const base of BASES){try{
  throw Error(`${name}.glb — ${errs.join(' / ')}`)}
 async function afterLoad(){
  // Rebuild from pristine sources so manual retries cannot accumulate rotations or duplicate meshes.
+ wristOpponens.dispose();staticOpponens.dispose();
  ankleMotionCache?.dispose();ankleMotionCache=null;ankleCacheLoad=null;ankleRetinaculumFollower.clear();ankleMuscleFollower.clear();ankleLigamentFollower.clear();ankleRig.clear();spinalTissueFocus.clear();muscleCourse.clear();hipFascia.clear();hipLigaments.clear();upperArticulation.clear();spinalArticulation.clear();spinalMuscleNames.clear();poseTarget=null;modelLoaded=false;kneeModelReady=false;tissueFollower.clear();ligamentFollower.clear();meniscusFollower.clear();
  for(const obj of registered.values())obj.removeFromParent();for(const root of liveRoots)root.removeFromParent();liveRoots.length=0;
  for(const m of originalMaterials.values())m.dispose();
@@ -834,7 +842,7 @@ async function afterLoad(){
  for(const [sys,source] of modelSources){const root=source.clone(true);root.traverse(o=>{if(o.isMesh)o.visible=false});scene.add(root);liveRoots.push(root);register(root,sys);}
  if(!registered.has('Femur.r')||!registered.has('Tibia.r'))throw Error('Femur.r / Tibia.r not found');
  flatten();isolateRectusAbdominis();const supplementBones=new Map();for(const [name,obj] of registered)if(/^(Tibia|Fibula|Talus|Calcaneus|Navicular bone|Cuboid bone|.*cuneiform bone|.*metatarsal bone)\.r$/.test(name))supplementBones.set(name,new BoneSurface(obj,getMeshes(name)));for(const e of createAnkleSupplements(supplementBones)){e.mesh.removeFromParent();scene.add(e.mesh);registered.set(e.name,e.mesh);category.set(e.name,'ligament');}assignMaterials();const allBones=[...registered.keys()].filter(n=>category.get(n)==='bone');fullBox=new THREE.Box3();for(const nm of allBones){const b=worldBox(nm);if(b)fullBox.union(b)}
- prepareRig();spinalArticulation.prepare({registered,worldBox,category,getMeshes});upperArticulation.prepare({registered,getMeshes,tissues});spinalMuscleNames.clear();for(const binding of spinalArticulation.muscleBindings)spinalMuscleNames.add(binding.name);spinalTissueFocus.prepare({registered,getMeshes,worldBox,articulation:spinalArticulation,meshInfo,materialFor:name=>originalMaterials.get(name)?.clone()||new THREE.MeshStandardMaterial({color:0xe3d0b2,roughness:.83,side:THREE.DoubleSide})});if(!ankleCalibration){const response=await fetch('config/ankle.json');if(!response.ok)throw Error('Ankle configuration unavailable');ankleCalibration=await response.json();}ankleRig.prepare({registered,parent:rig.knee,calibration:ankleCalibration});for(const [name] of ankleStaticMuscles)if(registered.has(name))ankleRig.mt.attach(registered.get(name));scene.updateMatrixWorld(true);captureJointSurfaces();ligamentFollower.prepare({getMeshes,sourceHash:modelSources.get('joints')?.userData.atlasSourceHash,bones:{femur:registered.get('Femur.r'),'Tibia.r':registered.get('Tibia.r'),'Fibula.r':registered.get('Fibula.r')}});tissueFollower.prepare({tissues,getMeshes,hipCenter:hipWorldPoint,kneeCenter:kneeWorldPoint});muscleCourse.prepare({registered,category,getMeshes,names:attachmentNames,ligaments:new Set(Object.values(courseLigaments).flat())});hipFascia.prepare({registered,getMeshes});hipLigaments.prepare({registered,getMeshes});ankleLigamentFollower.prepare({getMeshes,registered});ankleMuscleFollower.prepare({getMeshes,registered,ligamentFollower:ankleLigamentFollower});ankleRetinaculumFollower.prepare({getMeshes,muscleFollower:ankleMuscleFollower});if(!ankleSolve){ankleMotionCache=new AnkleMotionCache(ankleLigamentFollower,ankleMuscleFollower,ankleRetinaculumFollower,{audit:new URLSearchParams(location.search).has('qa')});if(launchView.focus==='ankle')await ankleMotionCache.load();}uiBodyLists();modelLoaded=true;
+ prepareRig();spinalArticulation.prepare({registered,worldBox,category,getMeshes});upperArticulation.prepare({registered,getMeshes,tissues:tissues.filter(([n])=>n!==wristRetinaculumName)});spinalMuscleNames.clear();for(const binding of spinalArticulation.muscleBindings)spinalMuscleNames.add(binding.name);spinalTissueFocus.prepare({registered,getMeshes,worldBox,articulation:spinalArticulation,meshInfo,materialFor:name=>originalMaterials.get(name)?.clone()||new THREE.MeshStandardMaterial({color:0xe3d0b2,roughness:.83,side:THREE.DoubleSide})});if(!ankleCalibration){const response=await fetch('config/ankle.json');if(!response.ok)throw Error('Ankle configuration unavailable');ankleCalibration=await response.json();}ankleRig.prepare({registered,parent:rig.knee,calibration:ankleCalibration});for(const [name] of ankleStaticMuscles)if(registered.has(name))ankleRig.mt.attach(registered.get(name));scene.updateMatrixWorld(true);captureJointSurfaces();ligamentFollower.prepare({getMeshes,sourceHash:modelSources.get('joints')?.userData.atlasSourceHash,bones:{femur:registered.get('Femur.r'),'Tibia.r':registered.get('Tibia.r'),'Fibula.r':registered.get('Fibula.r')}});tissueFollower.prepare({tissues,getMeshes,hipCenter:hipWorldPoint,kneeCenter:kneeWorldPoint});muscleCourse.prepare({registered,category,getMeshes,names:attachmentNames,ligaments:new Set(Object.values(courseLigaments).flat())});hipFascia.prepare({registered,getMeshes});hipLigaments.prepare({registered,getMeshes});ankleLigamentFollower.prepare({getMeshes,registered});ankleMuscleFollower.prepare({getMeshes,registered,ligamentFollower:ankleLigamentFollower});ankleRetinaculumFollower.prepare({getMeshes,muscleFollower:ankleMuscleFollower});if(!ankleSolve){ankleMotionCache=new AnkleMotionCache(ankleLigamentFollower,ankleMuscleFollower,ankleRetinaculumFollower,{audit:new URLSearchParams(location.search).has('qa')});if(launchView.focus==='ankle')await ankleMotionCache.load();}staticOpponens.prepare(getMeshes(opponensName));wristOpponens.prepare(staticOpponens.parts,registered.get('Trapezium bone.r'));uiBodyLists();modelLoaded=true;
  for(const name of allBones){const root=registered.get(name);root.updateWorldMatrix(true,true);const box=new THREE.Box3();
   for(const mesh of getMeshes(name)){mesh.geometry.computeBoundingBox();const mb=mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);box.union(mb);}
   const inv=root.matrixWorld.clone().invert();const corners=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])corners.push(new THREE.Vector3(x,y,z).applyMatrix4(inv));skeletonBounds.set(name,corners);
