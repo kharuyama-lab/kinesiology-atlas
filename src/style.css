@@ -182,7 +182,4 @@ body.helpPage{display:block;height:auto;min-height:100dvh;overflow:auto}
 .helpBack a{color:#a9d7f8}
 .helpNote{border-left:3px solid #5797c3}
 @media(max-width:740px){.helpContent{padding:20px 16px 36px}.helpContent h1{font-size:24px}.helpPage .brand .brandTagline{display:none}}
-.muscleActionLegend,.muscleActionDetail{color:#b7cde4;font-size:10px;line-height:1.4;margin:3px 0 5px}
-.muscleActionDetail{border-left:2px solid #4a7695;padding-left:5px;margin-bottom:6px}
-.muscleActionDetail>div+div{margin-top:2px}
 .sidebar[data-joint=wristHand] #muscleGroups{grid-template-columns:repeat(3,minmax(0,1fr))}

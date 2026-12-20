@@ -33,7 +33,7 @@ import {KNEE,KNEE_REVIEW} from '../config/knee.js';
 import {teachingLigamentTendency} from './kinematics.js';
 import {muscleColors,fasciaColors,tendonColors,tendonSheathColors,aponeurosisColors,spinalLigamentColors,hipLigamentColors} from './palette.js';
 import {hipPose,hipRanges,hipMuscleAction,hipLigamentScore} from './hip-motion.js';
-import {muscleGroups,spinalRegionMuscleGroups,muscleActionLegend,presetMuscleState} from './muscle-groups.js';
+import {muscleGroups,spinalRegionMuscleGroups,presetMuscleState} from './muscle-groups.js';
 import {splitObliqueAponeurosis} from './abdominal-wall.js';
 import {kneePose} from './joint-motion.js';
 import {ligamentEngagement,ligamentAppearance} from './ligament-presentation.js';
@@ -331,18 +331,17 @@ $('spinalStructureToggle').addEventListener('click',()=>{setSpinalTissueGroup('l
 $('spinalDiscToggle').addEventListener('click',()=>{setSpinalTissueGroup('disc',nextVisibility(spinalDiscState));syncAnatomyAxisControls();});
 $('hipAxisVisibility').addEventListener('click',()=>{hipAxisOn=!hipAxisOn;syncAnatomyAxisControls();if(hipAxisOn)buildHipAxes();});
 function syncJointPresets(){for(const button of document.querySelectorAll('[data-joint-bulk]')){const group=button.dataset.jointBulk,names=jointGroupNames(group),states=group==='connective'&&focus==='spinal'?new Set([spinalLigamentState,spinalDiscState,spinalCartilageState,spinalSurroundingDisplayState()]):new Set(names.map(name=>group==='bone'?(visibleStates.get(name)||'off'):(tissueStates.get(name)||'off'))),active=states.size===1&&states.has(button.dataset.displayState);button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));button.disabled=focus==='body'||!names.length;}}
-function setJointGroup(group,state){if(focus==='body')return;if(focus==='spinal'&&group==='connective'){spinalLigamentState=state;spinalDiscState=state;spinalCartilageState=state;spinalSurroundingState=state;spinalTissueIsolation=false;spinalTissueReturnState=null;for(const name of registered.keys())if(relevant(name,'spinal')&&(bulkGroup(name,category.get(name))==='connective'||SPINAL_SURROUNDING_KINDS.has(category.get(name))))tissueStates.set(name,state);updateVisibility();return;}if(group==='bone'){boneState=state;patellaState=state;if(focus==='spinal')spinalBoneStates.clear();if(focus==='hip')for(const name of hipJointBoneNames())bodyStates.set(name,state);}else{for(const name of jointGroupNames(group))tissueStates.set(name,state);if(group==='muscle'){selectedMuscleGroup[focus]=null;renderMuscleActionInfo();for(const button of $('muscleGroups').children)button.classList.remove('selected');}if(focus==='ankle')syncAnkleMuscleTendons();}updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
+function setJointGroup(group,state){if(focus==='body')return;if(focus==='spinal'&&group==='connective'){spinalLigamentState=state;spinalDiscState=state;spinalCartilageState=state;spinalSurroundingState=state;spinalTissueIsolation=false;spinalTissueReturnState=null;for(const name of registered.keys())if(relevant(name,'spinal')&&(bulkGroup(name,category.get(name))==='connective'||SPINAL_SURROUNDING_KINDS.has(category.get(name))))tissueStates.set(name,state);updateVisibility();return;}if(group==='bone'){boneState=state;patellaState=state;if(focus==='spinal')spinalBoneStates.clear();if(focus==='hip')for(const name of hipJointBoneNames())bodyStates.set(name,state);}else{for(const name of jointGroupNames(group))tissueStates.set(name,state);if(group==='muscle'){selectedMuscleGroup[focus]=null;for(const button of $('muscleGroups').children)button.classList.remove('selected');}if(focus==='ankle')syncAnkleMuscleTendons();}updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
 for(const button of document.querySelectorAll('[data-joint-bulk]'))button.addEventListener('click',e=>{e.preventDefault();setJointGroup(button.dataset.jointBulk,button.dataset.displayState);});
 function cycleBodyStructure(name){const kind=category.get(name),group=bulkGroup(name,kind);bulkCycleCursor[group]=null;if(isUpperFocus(focus)){const current=kind==='bone'?(upperBoneStates.get(name)??(upperBoneDefaultState(name,focus))):(tissueStates.get(name)||'off'),value=nextVisibility(current);if(kind==='bone')upperBoneStates.set(name,value);else tissueStates.set(name,value);updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});return;}const value=nextVisibility(bodyStates.get(name)||'on');bodyStates.set(name,value);if(name==='Patella.r')patellaState=value;if(tissueByName.has(name))tissueStates.set(name,value);updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
 function cycleSpinalBone(name){if(/cartilage/i.test(name))spinalCartilageState=nextVisibility(spinalCartilageState);else spinalBoneStates.set(name,nextVisibility(spinalBoneStates.get(name)||boneState));updateVisibility();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
 function cycleSpinalCartilage(state){spinalCartilageState=state;updateVisibility();}
-function cycleTissue(name){bulkCycleCursor[bulkGroup(name,category.get(name))]=null;if(['muscle','tendon','aponeurosis','fascia'].includes(category.get(name))){selectedMuscleGroup[focus]=null;renderMuscleActionInfo();for(const b of $('muscleGroups').querySelectorAll('[data-muscle-group]'))b.classList.remove('selected');}const target=focus==='ankle'&&name==='Tendon of extensor digitorum longus.r'?'Extensor digitorum longus.r':name;tissueStates.set(target,nextVisibility(tissueStates.get(target)));if(focus==='ankle'&&(ankleCalfMuscleNames.has(target)||target==='Extensor digitorum longus.r'))syncAnkleMuscleTendons();updateVisibility();if(focus==='spinal')updatePose();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
+function cycleTissue(name){bulkCycleCursor[bulkGroup(name,category.get(name))]=null;if(['muscle','tendon','aponeurosis','fascia'].includes(category.get(name))){selectedMuscleGroup[focus]=null;for(const b of $('muscleGroups').querySelectorAll('[data-muscle-group]'))b.classList.remove('selected');}const target=focus==='ankle'&&name==='Tendon of extensor digitorum longus.r'?'Extensor digitorum longus.r':name;tissueStates.set(target,nextVisibility(tissueStates.get(target)));if(focus==='ankle'&&(ankleCalfMuscleNames.has(target)||target==='Extensor digitorum longus.r'))syncAnkleMuscleTendons();updateVisibility();if(focus==='spinal')updatePose();if(activeSelection)selectStructure(activeSelection,{showFloating:!$('floatingSelection').hidden});}
 const ankleCalfMuscleNames=new Set(['Medial head of gastrocnemius.r','Lateral head of gastrocnemius.r','Soleus muscle.r']);
 function syncAchillesVisibility(){if(focus!=='ankle')return;const states=[...ankleCalfMuscleNames].map(name=>tissueStates.get(name)||'off');tissueStates.set('Calcaneal tendon.r',states.includes('on')?'on':states.includes('fade')?'fade':'off');}
 function syncAnkleMuscleTendons(){if(focus!=='ankle')return;tissueStates.set('Tendon of extensor digitorum longus.r',tissueStates.get('Extensor digitorum longus.r')||'off');syncAchillesVisibility();}
 function applyMuscleGroup(key,group){
  selectedMuscleGroup[focus]=key;
- renderMuscleActionInfo(group);
  for(const [name,,kind] of tissues){
   const managed=focus==='spinal'?kind==='muscle'||kind==='tendon':['muscle','tendon','fascia','aponeurosis'].includes(kind);
   if(!managed)continue;
@@ -647,25 +646,8 @@ function spinalMuscleGroupSection(key){
  return ['体幹筋群 / Trunk muscles','trunk'];
 }
 function appendMuscleGroupButton(parent,key,group){
- const button=document.createElement('button');button.type='button';button.dataset.muscleGroup=key;button.classList.toggle('selected',selectedMuscleGroup[focus]===key);button.textContent=group.label;button.title=group.title||'';
+ const button=document.createElement('button');button.type='button';button.dataset.muscleGroup=key;button.classList.toggle('selected',selectedMuscleGroup[focus]===key);button.textContent=group.label;
  button.addEventListener('click',()=>applyMuscleGroup(key,group));parent.append(button);
-}
-function renderMuscleActionInfo(group){
- const head=$('muscleActionLegend'),detail=$('muscleActionDetail');
- if(!head||!detail)return;
- head.hidden=mode!=='kinesiology'||focus==='body';
- head.textContent=muscleActionLegend;
- detail.replaceChildren();detail.hidden=head.hidden||!group;
- if(detail.hidden)return;
- const split=kind=>group.names.filter(n=>kind===0?!group.fadeNames?.includes(n):kind===1?group.fadeNames?.includes(n)&&!group.cooperationNames?.includes(n):group.cooperationNames?.includes(n));
- const label=n=>(japaneseName(n)||englishName(n)).replace(/[（(]右[）)]$/,'');
- for(const [i,title] of ['主作用筋','補助・条件付き','協調・安定化'].entries()){
-  if(!group.fadeNames?.length&&i===0&&(focus==='spinal'||group===muscleGroups.wristHand.intrinsic))continue;
-  const ns=split(i);if(!ns.length)continue;
-  const line=document.createElement('div');
-  const t=document.createElement('strong');t.textContent=title+'：';line.append(t,ns.map(label).join('、'));detail.append(line);
- }
- if(group.note){const line=document.createElement('div');line.textContent=group.note;detail.append(line);}
 }
 function updateModeUI(){
  if(renderedMuscleListFocus!==focus){uiMuscleList(focus==='spinal');renderedMuscleListFocus=focus;}
@@ -674,7 +656,6 @@ function updateModeUI(){
   const spinalGroups=focus==='spinal'?(mode==='kinesiology'?spinalRegionMuscleGroups(spinalRegion,breathEffort):{...spinalRegionMuscleGroups('neck',breathEffort),...spinalRegionMuscleGroups('trunk',breathEffort),...spinalRegionMuscleGroups('thorax',breathEffort)}):null;
   $('muscleGroups').hidden=false;$('muscleGroups').dataset.layout=spinalGroups?(Object.keys(spinalGroups).length===1?'spinal-single':'spinal-pair'):'';
   const groupSet=spinalGroups||muscleGroups[focus]||{};
-  renderMuscleActionInfo(groupSet[selectedMuscleGroup[focus]]);
  if(spinalGroups){
   const sections=new Map();for(const [key,group] of Object.entries(groupSet)){const [label,sectionKey]=spinalMuscleGroupSection(key);if(!sections.has(sectionKey))sections.set(sectionKey,{label,groups:[]});sections.get(sectionKey).groups.push([key,group]);}
   for(const {label,groups} of sections.values()){
