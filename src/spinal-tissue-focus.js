@@ -112,20 +112,20 @@ export class SpinalTissueFocus{
   constructor(scene){this.scene=scene;this.entries=[];this.ready=false;this.upper=null;this.lower=null;this.upperRestInverse=null;this.lowerRestInverse=null;this.worldBox=null;this.restJointCenter=null;}
   clear(){
     for(const entry of this.entries){entry.mesh.removeFromParent();entry.geometry.dispose();entry.material.dispose();this.meshInfo?.delete(entry.mesh);}
-    this.entries.length=0;this.ready=false;this.upper=this.lower=null;this.upperRestInverse=this.lowerRestInverse=null;this.worldBox=null;this.restJointCenter=null;
+    this.entries.length=0;this.ready=false;this.top=this.upper=this.lower=null;this.upperRestInverse=this.lowerRestInverse=null;this.worldBox=null;this.restJointCenter=null;
   }
   prepare({registered,getMeshes,worldBox,articulation,materialFor,meshInfo}){
     this.clear();
     this.meshInfo=meshInfo;
-    const upper=articulation.pivots.get('T6-T7'),lower=articulation.pivots.get('T7-T8');
+    const top=articulation.pivots.get('T5-T6'),upper=articulation.pivots.get('T6-T7'),lower=articulation.pivots.get('T7-T8');
     const t5=worldBox('Vertebra T5'),t6=worldBox('Vertebra T6'),t7=worldBox('Vertebra T7');
-    if(!upper||!lower||!t5||!t6||!t7)return false;
+    if(!top||!upper||!lower||!t5||!t6||!t7)return false;
     this.scene.updateMatrixWorld(true);
     const upperCenter=t6.getCenter(new THREE.Vector3()).y,lowerCenter=t7.getCenter(new THREE.Vector3()).y;
     const contextHi=t5.getCenter(new THREE.Vector3()).y,contextLo=t7.getCenter(new THREE.Vector3()).y;
     const jointCenter=(upperCenter+lowerCenter)*.5,interspaceHalfWidth=Math.abs(upperCenter-lowerCenter)*.24;
     const hi=jointCenter+interspaceHalfWidth,lo=jointCenter-interspaceHalfWidth;
-    this.upper=upper;this.lower=lower;this.worldBox=worldBox;this.restJointCenter=t6.getCenter(new THREE.Vector3()).add(t7.getCenter(new THREE.Vector3())).multiplyScalar(.5);
+    this.top=top;this.upper=upper;this.lower=lower;this.topRestInverse=top.matrixWorld.clone().invert();this.upperCenter=upperCenter;this.topCenter=contextHi;this.worldBox=worldBox;this.restJointCenter=t6.getCenter(new THREE.Vector3()).add(t7.getCenter(new THREE.Vector3())).multiplyScalar(.5);
     this.upperRestInverse=upper.matrixWorld.clone().invert();this.lowerRestInverse=lower.matrixWorld.clone().invert();
     const names=LEVEL_LIGAMENTS;
     for(const name of names){
@@ -145,7 +145,7 @@ export class SpinalTissueFocus{
           const point=new THREE.Vector3().fromBufferAttribute(attribute,i);
           const weight=clamp((point.y-lowerCenter)/(upperCenter-lowerCenter||1),0,1);
           const normal=normalAttribute?new THREE.Vector3().fromBufferAttribute(normalAttribute,i):new THREE.Vector3(0,1,0);
-          rest.push([point,weight,normal]);
+          rest.push([point,weight,normal,clamp((point.y-upperCenter)/(contextHi-upperCenter||1),0,1)]);
         }
         const mesh=new THREE.Mesh(geometry,materialFor(name));mesh.name=`${name} · T6-T7 focus`;mesh.frustumCulled=false;mesh.renderOrder=3;this.scene.add(mesh);
         mesh.userData.atlasName=name;meshInfo?.set(mesh,name);
@@ -157,7 +157,7 @@ export class SpinalTissueFocus{
         const attribute=geometry.getAttribute('position'),rest=[];
         for(let i=0;i<attribute.count;i++){
           const point=new THREE.Vector3().fromBufferAttribute(attribute,i),weight=clamp((point.y-lowerCenter)/(upperCenter-lowerCenter||1),0,1);
-          rest.push([point,weight,new THREE.Vector3(0,0,1)]);
+          rest.push([point,weight,new THREE.Vector3(0,0,1),0]);
         }
         const name='Intertransverse ligament',mesh=new THREE.Mesh(geometry,materialFor(name));mesh.name=`${name} · T6-T7 focus`;mesh.frustumCulled=false;mesh.renderOrder=3;this.scene.add(mesh);
         mesh.userData.atlasName=name;meshInfo?.set(mesh,name);this.entries.push({name,kind:'ligament',mesh,geometry,rest,material:mesh.material});
@@ -171,14 +171,15 @@ export class SpinalTissueFocus{
     this.scene.updateMatrixWorld(true);
     const upperDelta=this.upper.matrixWorld.clone().multiply(this.upperRestInverse);
     const lowerDelta=this.lower.matrixWorld.clone().multiply(this.lowerRestInverse);
+    const topDelta=this.top.matrixWorld.clone().multiply(this.topRestInverse);
     for(const entry of this.entries){
       const attribute=entry.geometry.getAttribute('position'),normalAttribute=entry.geometry.getAttribute('normal');let sum=0;
-      const upperNormalMatrix=new THREE.Matrix3().getNormalMatrix(upperDelta),lowerNormalMatrix=new THREE.Matrix3().getNormalMatrix(lowerDelta);
+      const upperNormalMatrix=new THREE.Matrix3().getNormalMatrix(upperDelta),lowerNormalMatrix=new THREE.Matrix3().getNormalMatrix(lowerDelta),topNormalMatrix=new THREE.Matrix3().getNormalMatrix(topDelta);
       for(let i=0;i<attribute.count;i++){
-        const [rest,weight,restNormal]=entry.rest[i],a=rest.clone().applyMatrix4(lowerDelta),b=rest.clone().applyMatrix4(upperDelta);
-        a.lerp(b,weight);
+        const [rest,weight,restNormal,topWeight]=entry.rest[i],a=rest.clone().applyMatrix4(lowerDelta),b=rest.clone().applyMatrix4(upperDelta);
+        a.lerp(b,weight);if(topWeight>0)a.lerp(rest.clone().applyMatrix4(topDelta),topWeight);
         attribute.setXYZ(i,a.x,a.y,a.z);sum+=a.distanceTo(rest);
-        if(normalAttribute){const nb=restNormal.clone().applyMatrix3(upperNormalMatrix),nl=restNormal.clone().applyMatrix3(lowerNormalMatrix),na=nl.lerp(nb,weight).normalize();normalAttribute.setXYZ(i,na.x,na.y,na.z);}
+        if(normalAttribute){const nb=restNormal.clone().applyMatrix3(upperNormalMatrix),nl=restNormal.clone().applyMatrix3(lowerNormalMatrix),na=nl.lerp(nb,weight);if(topWeight>0)na.lerp(restNormal.clone().applyMatrix3(topNormalMatrix),topWeight);na.normalize();normalAttribute.setXYZ(i,na.x,na.y,na.z);}
       }
       attribute.needsUpdate=true;if(normalAttribute)normalAttribute.needsUpdate=true;entry.geometry.computeBoundingSphere();
       // Keep the anatomy color stable. The current model does not calculate

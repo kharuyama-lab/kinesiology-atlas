@@ -77,9 +77,9 @@ test('psoas pins lumbar origins and femoral insertion to their bone frames',()=>
   assert.ok(binding.anchors.some(anchor=>anchor.level==='Femur'));assert.ok(binding.anchors.some(anchor=>anchor.level==='L4'));assert.ok(['L1','L2','L3','L4','L5'].every(level=>binding.anchors.some(anchor=>anchor.level===level)),'the full muscle piece follows every lumbar body origin across its extent');assert.ok(binding.anchors.every(anchor=>anchor.level!=='Pelvis'&&anchor.level!=='S1'));
   const endpoints=binding.psoasEndpoints;assert.ok(endpoints,'psoas has vertebral and femoral attachment stations');assert.deepEqual(endpoints.stations.map(station=>station.level).sort(),['Femur','L1','L2','L3','L4','L5'],'each lumbar origin and the femoral insertion has its own bone frame');
   rig.apply('trunk','flex',85);scene.updateMatrixWorld(true);const attribute=binding.geometry.getAttribute('position'),point=new THREE.Vector3(),expected=new THREE.Vector3();
-  const pinnedByStation=new Map(endpoints.stations.map((station,index)=>[index,0]));let pinnedCount=0;
-  for(let i=0;i<attribute.count;i++){const rest=new THREE.Vector3().fromArray(binding.restWorld,i*3),pinIndex=binding.psoasPinnedStations?.[i]??-1;if(pinIndex>=0){const station=endpoints.stations[pinIndex];expected.copy(rest).applyMatrix4(binding.anchors[station.index].delta);pinnedByStation.set(pinIndex,(pinnedByStation.get(pinIndex)||0)+1);pinnedCount++;}else expected.copy(rest);point.fromBufferAttribute(attribute,i).applyMatrix4(binding.mesh.matrixWorld);assert.ok(point.distanceTo(expected)<1e-5,'psoas vertex '+i+' follows its assigned bone or stays with the unpinned belly');}
-  assert.ok(pinnedCount>0,'psoas origin and insertion regions include pinned surface vertices');
+  const pinnedByStation=new Map(endpoints.stations.map((station,index)=>[index,0]));let pinnedCount=0,movingBellyCount=0;const field=binding.psoasOriginField;assert.ok(field,'psoas has a continuous transport field');
+  for(let i=0;i<attribute.count;i++){const rest=new THREE.Vector3().fromArray(binding.restWorld,i*3),pinIndex=binding.psoasPinnedStations?.[i]??-1;if(pinIndex>=0){const station=endpoints.stations[pinIndex];expected.fromArray(binding.psoasPinnedTargets,i*3).applyMatrix4(binding.anchors[station.index].delta);pinnedByStation.set(pinIndex,(pinnedByStation.get(pinIndex)||0)+1);pinnedCount++;}else{expected.set(0,0,0);let total=0;for(let k=0;k<field.anchors.length;k++){const weight=field.weights[i*field.anchors.length+k];assert.ok(weight>=0&&weight<=1);total+=weight;expected.addScaledVector(rest.clone().applyMatrix4(binding.anchors[field.anchors[k]].delta),weight);}assert.ok(Math.abs(total-1)<1e-5,'convex field must sum to one');if(expected.distanceTo(rest)>1e-4)movingBellyCount++;}point.fromBufferAttribute(attribute,i).applyMatrix4(binding.mesh.matrixWorld);assert.ok(point.distanceTo(expected)<1e-5,'psoas vertex '+i+' follows its assigned bone or the continuous belly field');}
+  assert.ok(pinnedCount>0,'psoas origin and insertion regions include pinned surface vertices');assert.ok(movingBellyCount>0,'the free belly must not remain frozen in world coordinates');
   for(const [index,station] of endpoints.stations.entries())assert.ok(pinnedByStation.get(index)>1,`${station.level} attachment patch contains multiple pinned surface vertices`);
 });
 test('a separate distal psoas fragment still follows the femur when the generic contact gate misses it',()=>{
@@ -121,4 +121,13 @@ test('sternocostal and costovertebral cartilage endpoints stay on their moving f
   rig.apply('thorax','breath',100);scene.updateMatrixWorld(true);for(const side of ['r','l']){verifyEndpoint(side,'sternum');verifyEndpoint(side,'rib');}
   rig.apply('thorax','breath',50);scene.updateMatrixWorld(true);for(const side of ['r','l']){verifyEndpoint(side,'sternum');verifyEndpoint(side,'rib');}
   rig.clear();for(const side of ['r','l']){const name=`Costal cartilage of first rib.${side}`;assert.equal(registered.get(name).geometry,originalGeometry.get(name));}
+});
+
+test('isolated T5–T7 demonstrator moves two joints without moving T7 and caudal spine',()=>{
+ const {scene,registered,category}=fixture(),worldBox=name=>registered.has(name)?new THREE.Box3().setFromObject(registered.get(name)):null,getMeshes=name=>registered.has(name)?[registered.get(name)]:[];
+ const rig=new SpinalArticulation(scene);assert.ok(rig.prepare({registered,worldBox,category,getMeshes}));scene.updateMatrixWorld(true);
+ const rest=new Map(['T5','T6','T7','T8','L1','L5'].map(level=>[level,registered.get('Vertebra '+level).matrixWorld.clone()]));
+ const diff=(a,b)=>Math.max(...a.elements.map((v,i)=>Math.abs(v-b.elements[i])));
+ for(const motion of ['flex','rot','side'])for(const value of spinalRange('segment',motion)){rig.apply('segment',motion,value);const angles=spinalSegmentAngles('segment',motion,value);assert.deepEqual([...angles.keys()],['T5-T6','T6-T7']);assert.ok(Math.abs(total(angles)-value)<1e-10);for(const level of ['T7','T8','L1','L5'])assert.ok(diff(rest.get(level),registered.get('Vertebra '+level).matrixWorld)<1e-7,level);for(const level of ['T5','T6'])assert.ok(diff(rest.get(level),registered.get('Vertebra '+level).matrixWorld)>1e-6,level);}
+ rig.apply('segment','flex',0);for(const [level,matrix] of rest)assert.ok(diff(matrix,registered.get('Vertebra '+level).matrixWorld)<1e-7,level);
 });

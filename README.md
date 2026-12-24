@@ -1,4 +1,6 @@
-# ATLASCEND Kinesiology (BETA)
+# ATLASCEND Kinesiology (BETA v0.4.0)
+
+[更新履歴 / Release notes](release-notes.html)
 
 **On the Shoulders of Giants. Beyond the Atlas.**
 

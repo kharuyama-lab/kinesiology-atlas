@@ -95,11 +95,11 @@ export const aponeurosisColors=Object.freeze({
  'Tendinous arch of levator ani.r':0xc5b9a4
 });
 export const fasciaColors=Object.freeze({
- 'Anterior layer of thoracolumbar fascia.r':0xc7bda9,
- 'Middle layer of thoracolumbar fascia.r':0xb8ad99,
- 'Posterior layer of thoracolumbar fascia.r':0xd1c4ad,
- 'Iliopsoas fascia.r':0xc5bca9,
- 'Investing abdominal fascia.r':0xd0c5b1,
+ 'Anterior layer of thoracolumbar fascia.l':0xc7bda9,'Anterior layer of thoracolumbar fascia.r':0xc7bda9,
+ 'Middle layer of thoracolumbar fascia.l':0xb8ad99,'Middle layer of thoracolumbar fascia.r':0xb8ad99,
+ 'Posterior layer of thoracolumbar fascia.l':0xd1c4ad,'Posterior layer of thoracolumbar fascia.r':0xd1c4ad,
+ 'Iliopsoas fascia.l':0xc5bca9,'Iliopsoas fascia.r':0xc5bca9,
+ 'Investing abdominal fascia.l':0xd0c5b1,'Investing abdominal fascia.r':0xd0c5b1,
  'Transversalis fascia':0xbeb5a5,
  'Diaphragmatic fascia':0xc9bca6
 });

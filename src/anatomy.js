@@ -44,9 +44,16 @@ const spinalGirdleMuscles=[
 const spinalFascia=[
  ['Anterior layer of thoracolumbar fascia.r','胸腰筋膜・前葉','fascia','spinal'],
  ['Middle layer of thoracolumbar fascia.r','胸腰筋膜・中葉','fascia','spinal'],
- ['Posterior layer of thoracolumbar fascia.r','胸腰筋膜・後葉','fascia','spinal']
+ ['Posterior layer of thoracolumbar fascia.r','胸腰筋膜・後葉','fascia','spinal'],
+ ['Iliopsoas fascia.r','腸腰筋膜','fascia','spinal'],
+ ['Investing abdominal fascia.r','腹部被包筋膜','fascia','spinal'],
+ ['Transversalis fascia','腹横筋膜','fascia','spinal'],
+ ['Diaphragmatic fascia','横隔膜筋膜','fascia','spinal'],
+ ['Superficial investing cervical fascia.r','頸筋膜・浅葉','fascia','spinal'],
+ ['Pectoral fascia.r','胸筋筋膜','fascia','spinal'],
+ ['Clavipectoral fascia.r','鎖骨胸筋筋膜','fascia','spinal']
 ];
-const pairedSpinalFascia=entries=>entries.flatMap(([name,jp,kind,focus])=>[[name.replace(/\.r$/i,'.l'),jp+'（左）',kind,focus],[name,jp+'（右）',kind,focus]]);
+const pairedSpinalFascia=entries=>entries.flatMap(([name,jp,kind,focus])=>name.endsWith('.r')?[[name.replace(/\.r$/i,'.l'),jp+'（左）',kind,focus],[name,jp+'（右）',kind,focus]]:[[name,jp,kind,focus]]);
 const bodyFascia=[
  ['Antebrachial fascia.r','前腕筋膜','fascia','body'],
  ['Brachial fascia.r','上腕筋膜','fascia','body'],
@@ -197,6 +204,7 @@ const tissueRows = [
  ['Gluteus medius muscle.r','中殿筋','muscle','hip'],
  ['Gluteus minimus muscle.r','小殿筋','muscle','hip'],
  ['Iliacus muscle.r','腸骨筋','muscle','hip'],
+ ['Psoas major.l','大腰筋（左）','muscle','spinal'],
  ['Psoas major.r','大腰筋','muscle','hip spinal'],
  ['Piriformis muscle.r','梨状筋','muscle','hip'],
  ['Obturator internus.r','内閉鎖筋','muscle','hip'],

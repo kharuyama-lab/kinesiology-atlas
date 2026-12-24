@@ -38,7 +38,7 @@ const upperLimb={
   intrinsic:{label:'手内筋',title:'手内筋群 / Intrinsic hand muscles',names:['Abductor pollicis brevis.r','Abductor digiti minimi of hand.r','Opponens pollicis muscle.r','Oblique head of adductor pollicis.r','Transverse head of adductor pollicis.r','Opponens digiti minimi muscle of hand.r','Dorsal interossei muscles of hand.r','Palmar interossei muscles.r','Lumbrical muscles of hand.r']}
  }
 };
-const both=names=>names.flatMap(name=>name==='Psoas major.r'?[name]:name.endsWith('.r')?[name==='Iliocostalis colli muscle.r'?'Iliocostalis colli muscle':name.replace(/\.r$/,'.l'),name]:[name]);
+const both=names=>names.flatMap(name=>name.endsWith('.r')?[name==='Iliocostalis colli muscle.r'?'Iliocostalis colli muscle':name.replace(/\.r$/,'.l'),name]:[name]);
 const side=(names,suffix)=>names.map(name=>name==='Iliocostalis colli muscle.r'&&suffix==='l'?'Iliocostalis colli muscle':name.endsWith('.r')?name.replace(/\.r$/,'.'+suffix):name);
 const makeGroup=(key,label,title,names)=>[key,{label,title,names}];
 const cervicalFlexors=['Rectus anterior capitis muscle.r','Longus capitis muscle.r','Longus colli muscle.r','Scalenus anterior muscle.r','Scalenus medius muscle.r','Sternocleidomastoid muscle.r'];

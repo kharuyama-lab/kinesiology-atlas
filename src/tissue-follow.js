@@ -12,8 +12,8 @@ function smoothWeights(g,weights){const idx=g.index;if(!idx)return weights;let w
 const smooth=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
 export class TissueFollower{
  constructor(){this.entries=[];this.version=0;this.hip=new Quaternion();this.knee=new Quaternion();this.lastUpdate=-Infinity;this.translation=new Vector3();this.patellaRotation=new Quaternion();this.patellaTranslation=new Vector3();}
- clear(){for(const e of this.entries)e.mesh.geometry.dispose();this.entries=[];this.version=0;this.hip.identity();this.knee.identity();this.translation.set(0,0,0);this.patellaRotation.identity();this.patellaTranslation.set(0,0,0);this.lastUpdate=-Infinity;}
- prepare({tissues,getMeshes,hipCenter,kneeCenter}){
+ clear(){for(const e of this.entries)if(e.ownsGeometry!==false)e.mesh.geometry.dispose();this.entries=[];this.version=0;this.hip.identity();this.knee.identity();this.translation.set(0,0,0);this.patellaRotation.identity();this.patellaTranslation.set(0,0,0);this.lastUpdate=-Infinity;}
+ prepare({tissues,getMeshes,hipCenter,kneeCenter,sharedGeometryMeshes=new Set()}){
   this.h=hipCenter.clone();this.k=kneeCenter.clone();this.patellaY=this.k.y;const patellaPoints=[];for(const mesh of getMeshes('Patella.r').filter(Boolean)){mesh.updateWorldMatrix(true,false);const a=mesh.geometry.attributes.position;for(let i=0;i<a.count;i++)patellaPoints.push(new Vector3().fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld).y);}if(patellaPoints.length)this.patellaY=(Math.min(...patellaPoints)+Math.max(...patellaPoints))/2;const v=new Vector3();
   const samples=name=>{const points=[];for(const mesh of getMeshes(name)){mesh.updateWorldMatrix(true,false);const a=mesh.geometry.attributes.position,step=Math.max(1,Math.floor(a.count/2500));for(let i=0;i<a.count;i+=step){v.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld);points.push(v.toArray());}}if(!points.length)throw Error('Missing binding bone '+name);return tree(points);};
   const pelvis=samples('Hip bone.r'),femur=samples('Femur.r'),tibia=samples('Tibia.r');const fibulaPoints=[];for(const mesh of getMeshes('Fibula.r').filter(Boolean)){mesh.updateWorldMatrix(true,false);const a=mesh.geometry.attributes.position;for(let i=0;i<a.count;i++)fibulaPoints.push(new Vector3().fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld).toArray());}const fibula=tree(fibulaPoints);
@@ -21,7 +21,10 @@ export class TissueFollower{
   // have their own articulation and must never be reset or skinned here.
   for(const [name,,kind,jointNames] of tissues){const joints=jointNames.split(' ').filter(j=>j==='hip'||j==='knee').join(' ');if(!joints||kind!=='muscle'&&!(kind==='ligament'&&joints==='hip')&&!(kind==='tendon'&&name==='Calcaneal tendon.r'))continue;
    for(const mesh of getMeshes(name)){
-    mesh.geometry=mesh.geometry.clone();mesh.updateWorldMatrix(true,false);
+    // A dual-focus muscle may already have a mutable geometry owned by the spinal rig.
+    // Keep that exact displayed buffer; a second clone leaves the spinal solver
+    // writing into an orphaned geometry even when its motion is numerically correct.
+    const ownsGeometry=!sharedGeometryMeshes.has(mesh);if(ownsGeometry)mesh.geometry=mesh.geometry.clone();mesh.updateWorldMatrix(true,false);
     const a=mesh.geometry.attributes.position,source=new Float32Array(a.array),world=new Float64Array(a.count*3),weights=new Float32Array(a.count*2),bonePins=new Float32Array(a.count),matrix=mesh.matrixWorld.clone();
     let min=Infinity,max=-Infinity;
     for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(matrix);world.set(v.toArray(),i*3);min=Math.min(min,v.y);max=Math.max(max,v.y);}
@@ -43,7 +46,7 @@ export class TissueFollower{
      if(name==='Calcaneal tendon.r'){weights[2*i]=1;weights[2*i+1]=1;}
      if(name==='Psoas major.r'){weights[2*i]=smooth(((max-p[1])/(max-min)-.34)/(.86-.34));weights[2*i+1]=0;}
     }
-    this.entries.push({name,mesh,source,world,weights,bonePins,inverse:new Matrix4().copy(matrix).invert(),version:-1,maxDisplacement:0});
+    this.entries.push({name,mesh,ownsGeometry,source,world,weights,bonePins,inverse:new Matrix4().copy(matrix).invert(),version:-1,maxDisplacement:0});
    }
   }
   this.curves=new Map();for(const name of new Set(this.entries.map(e=>e.name)))if(usesMuscleCurve(name)){const parts=this.entries.filter(e=>e.name===name);if(parts.reduce((n,e)=>n+e.source.length/3,0)>20){const curve=new MuscleCurve(parts);this.curves.set(name,curve);for(const e of parts)e.curve=curve;}}
