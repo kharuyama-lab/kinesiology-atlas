@@ -219,3 +219,39 @@ body.helpPage{display:block;height:auto;min-height:100dvh;overflow:auto}
 .spinalBulkButton[data-state=off]{opacity:.60}
 .brandBeta{text-decoration:none;white-space:nowrap;font-size:8px;letter-spacing:0}
 @media(max-width:380px){.brandBeta{font-size:6px;padding:2px 3px}.brandLine{gap:3px}}
+
+/* Brand typography: emphasize the product and release status; version secondary.
+   Preserve the established header heights and sidebar widths. */
+.brandBeta{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none;padding:4px 7px;min-width:42px;line-height:1;text-decoration:none;border-color:#648bb8;background:#193953;color:#cfe3f7;}
+.brandBetaLabel{font-size:11px;font-weight:800;letter-spacing:.08em;color:#e2efff;}
+.brandVersion{font-size:9px;font-weight:500;letter-spacing:0;color:#acc8e5;}
+.brandBeta:hover,.brandBeta:focus-visible{background:#234e72;border-color:#8fbfe9;}
+@media(min-width:741px){
+ body:not(.creditsPage):not(.helpPage) .topbar .brand{width:100%;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandText{flex:1;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandLine{gap:7px;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandWordmark{font-size:10px;letter-spacing:.2em;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandLine strong{font-size:32px;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandBeta{margin-left:auto;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandTagline{font-size:12px;}
+}
+@media(min-width:741px) and (max-width:1050px){
+ body:not(.creditsPage):not(.helpPage) .topbar .brandLine strong{font-size:27px;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandWordmark{font-size:8.5px;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandTagline{font-size:10.5px;}
+}
+@media(max-width:740px){
+ body:not(.creditsPage):not(.helpPage) .topbar .brand{width:calc(100% - 58px);}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandText{flex:1;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandBeta{margin-left:auto;}
+ body:not(.creditsPage):not(.helpPage) .topbar .brandLine strong{font-size:27px;}
+ .brandBeta{padding:3px 5px;min-width:36px;gap:2px;}
+ .brandBetaLabel{font-size:10px;}
+ .brandVersion{font-size:8px;}
+}
+@media(max-width:380px){
+ body:not(.creditsPage):not(.helpPage) .topbar .brandLine strong{font-size:18px;}
+ .brandBeta{padding:3px 4px;min-width:32px;}
+ .brandBetaLabel{font-size:9px;}
+ .brandVersion{font-size:7px;}
+}
