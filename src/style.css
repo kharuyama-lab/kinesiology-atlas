@@ -183,3 +183,39 @@ body.helpPage{display:block;height:auto;min-height:100dvh;overflow:auto}
 .helpNote{border-left:3px solid #5797c3}
 @media(max-width:740px){.helpContent{padding:20px 16px 36px}.helpContent h1{font-size:24px}.helpPage .brand .brandTagline{display:none}}
 .sidebar[data-joint=wristHand] #muscleGroups{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Spinal inventory: one anatomical muscle per row, permanently aligned side
+   columns. Buttons expose only the existing ON/Fade/OFF state; no extra prose. */
+.spinalSideList{display:grid;gap:3px;min-width:0}
+.spinalSideRow{display:grid;grid-template-columns:minmax(0,1fr) 66px 66px;align-items:center;gap:4px;min-width:0}
+.spinalSideList[data-bilateral=false] .spinalSideRow{grid-template-columns:minmax(0,1fr) 66px}
+.spinalSideHeader{color:#a9c9e9;font-size:10px;font-weight:700;padding:1px 0 2px}
+.spinalSideHeader span:not(:first-child){text-align:center;white-space:nowrap}
+.spinalSideName{font-size:11px;line-height:1.25;min-width:0;overflow-wrap:anywhere;color:#dbe8f5}
+.spinalSideRow .spinalSideControl{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:25px;padding:2px 4px;border-left:3px solid var(--tissue-color,#35526e);font-size:11px;font-weight:650}
+.spinalSideControl>span{display:none}.spinalSideControl>small{font-size:10px;color:inherit;white-space:nowrap}
+.spinalSideControl[data-state=on]{background:#21567f;border-color:#69aee2;border-left-color:var(--tissue-color,#69aee2);color:#edf5ff}
+.spinalSideControl[data-state=fade]{background:#172d45;color:#aac7e0;opacity:.78}
+.spinalSideControl[data-state=off]{background:#112237;color:#8da3be;opacity:.60}
+.spinalSideControl.spinalSideSingle{grid-column:2/-1}
+.spinalSideMissing{text-align:center;color:#698098;font-size:11px}
+@media(pointer:coarse){.spinalSideControl{min-height:36px}}
+
+/* The local ligament teaching view is independent of these regular lists. */
+#spinalTissueControls{margin:0;padding:0;border:0}
+#spinalTissueControls .spinalConnectiveGroup+.spinalConnectiveGroup{padding-top:6px;margin-top:6px;border-top:1px solid #294159}
+#spinalTissueControls .structureHeading{margin:0 0 4px}
+#spinalTissueControls .groupPresets button.selected{background:#21567f;border-color:#69aee2;color:#edf5ff}
+
+/* Compact supporting controls sit before the detailed muscle inventory. */
+#sidebar[data-joint=spinal] .spinalInlineConnective{margin:4px 0;padding:5px 0;border:0;border-top:1px solid #294159;border-bottom:1px solid #294159;background:none}
+.spinalSideMaster{grid-column:1/-1;padding:3px 0;background:#12243b}
+.spinalRegionBulk{margin:0 0 4px}
+.spinalSideRow .spinalBulkButton{min-width:0;width:100%;display:flex;gap:2px;align-items:center;justify-content:center;flex-wrap:wrap;padding:4px 3px;min-height:30px;font-size:10px;color:#dbe8f5;border-radius:4px;border:1px solid #405d78;background:#182d46}
+.spinalSideRow .spinalBulkButton[data-spinal-bulk-side=all]{justify-content:space-between;font-size:11px;text-align:left}
+.spinalSideRow .spinalBulkButton small{font-size:9px;white-space:nowrap;color:inherit}
+.spinalBulkButton[data-state=on]{background:#21567f;border-color:#69aee2}
+.spinalBulkButton[data-state=fade]{background:#162e48;color:#b2cde5}
+.spinalBulkButton[data-state=off]{opacity:.60}
+.brandBeta{text-decoration:none;white-space:nowrap;font-size:8px;letter-spacing:0}
+@media(max-width:380px){.brandBeta{font-size:6px;padding:2px 3px}.brandLine{gap:3px}}

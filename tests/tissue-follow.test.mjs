@@ -54,3 +54,12 @@ test('gastrocnemius origin stays femoral while calf belly and Achilles follow th
  const read=(m,i)=>new Vector3().fromBufferAttribute(m.geometry.attributes.position,i),femoral=p=>p.sub(h).applyQuaternion(hip).add(h),tibial=p=>femoral(p.sub(k).applyQuaternion(knee).add(k).add(translation));
  assert.ok(read(calf,0).distanceTo(femoral(new Vector3(1,-1.8,0)))<1e-6);assert.ok(read(calf,1).distanceTo(tibial(new Vector3(1,-2.5,0)))<1e-6);assert.ok(read(calf,2).distanceTo(read(tendon,0))<1e-6);
 });
+
+test('shared psoas geometry remains the exact spinal-owned render buffer',()=>{
+ const mesh=points=>new Mesh(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(points,3)));
+ const muscle=mesh([1,0,0,1,-1,0,1,-2,0]),geometry=muscle.geometry,name='Psoas major.r';
+ const bones={'Hip bone.r':mesh([1,0,0]),'Femur.r':mesh([1,-1,0]),'Tibia.r':mesh([1,-3,0])};
+ const follower=new TissueFollower();follower.prepare({tissues:[[name,name,'muscle','hip spinal']],getMeshes:n=>[n===name?muscle:bones[n]],hipCenter:new Vector3(1,0,0),kneeCenter:new Vector3(1,-2,0),sharedGeometryMeshes:new Set([muscle])});
+ assert.equal(muscle.geometry,geometry);let disposed=false;geometry.addEventListener('dispose',()=>disposed=true);geometry.attributes.position.setX(0,123);
+ follower.update(new Quaternion(),new Quaternion(),100,{excludeNames:new Set([name])});assert.equal(geometry.attributes.position.getX(0),123);follower.clear();assert.equal(disposed,false);
+});
