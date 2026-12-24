@@ -255,3 +255,15 @@ body.helpPage{display:block;height:auto;min-height:100dvh;overflow:auto}
  .brandBetaLabel{font-size:9px;}
  .brandVersion{font-size:7px;}
 }
+
+
+/* One-touch desktop dock collapse, matching Brain. Mobile keeps its existing Panel control. */
+.desktopPanelToggle{display:none}
+@media(min-width:741px){
+ .desktopPanelToggle{position:absolute;z-index:6;top:56px;left:15px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid #466985;border-radius:7px;background:#17324ae8;color:#d7e9fa;cursor:pointer}
+ .desktopPanelToggle:hover,.desktopPanelToggle:focus-visible{border-color:#8fbfe9;background:#234e72}
+ .desktop-panel-collapsed{grid-template-columns:minmax(0,1fr)}
+ .desktop-panel-collapsed>.topbar,.desktop-panel-collapsed .sidebar{display:none}
+ .desktop-panel-collapsed .viewport{grid-column:1/-1}
+ .desktop-panel-collapsed .desktopPanelToggle svg{transform:rotate(180deg)}
+}

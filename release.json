@@ -1,9 +1,9 @@
 {
-  "version": "0.4.1",
+  "version": "0.4.2",
   "modelRevision": "8ca3b7421bcfbe88b85859eb1983d5cf79f21749",
   "distribution": "link sharing with noindex; no authentication",
   "releaseDate": "2026-12-24",
   "changes": [
-    "ヘッダーのタイトル、BETA・バージョン表示をATLASCEND共通デザインに更新"
+    "デスクトップ操作パネルをワンタッチで折り畳み・復帰できる機能を追加"
   ]
 }
