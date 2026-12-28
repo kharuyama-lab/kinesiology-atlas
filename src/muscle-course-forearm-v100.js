@@ -52,6 +52,9 @@ import {bindSartoriusLayers,applySartoriusLayers} from './sartorius-layer.js';
 import {MuscleSurfaceField} from './muscle-surface-field.js';
 import {Box3,Matrix4,Quaternion,Vector3} from 'three';
 import {BoneSurface} from './bone-surface-upper.js';
+import {buildAdductorOriginField,applyAdductorOriginField} from './hip-adductor-origin-continuity.js';
+import {bindGracilisLayer,applyGracilisLayer} from './hip-gracilis-layer.js';
+import {applyAdductorRotationLayer} from './hip-adductor-rotation-layer.js';
 
 // A geometric excursion model, not a measurement of force, strain or activation.
 // Bone-space attachment vertices and material seams are captured in the source
@@ -337,6 +340,8 @@ export class MuscleCourseFollower{
   if(this.region==='wristHand')route.fplThenar=captureFplThenar(route,this.frames);
   if(this.region==='shoulder'&&deltoidNames.has(name))captureDeltoidFootprints(route,this);
   route.surfaceRegion=this.region;route.surface=(route.eplChart||route.femoralRibbon||route.dorsalTransport||route.firstWrist)?null:new MuscleSurfaceField(parts);
+  route.adductorOriginField=buildAdductorOriginField(route);
+  route.gracilisLayer=bindGracilisLayer(route);
   if(this.region==='wristHand'){
    route.wristSlips=buildWristSlipTransport(route,this.frames);
    if(route.wristSlips)route.wristSlips.hinges=buildSlipHinges(parts);
@@ -407,6 +412,7 @@ export class MuscleCourseFollower{
   const pectoralWanted=this.region==='shoulder'&&this.active.some(e=>pectoralNames.has(e.name)&&e.parts.some(p=>all||p.mesh.visible));
   const pectoralUpdated=pectoralWanted?new Set():null;
   const layerDemand=new Set(),updatedRibbons=[],scapUpdated=this.region==='scapularGirdle'?new Set():null;
+  let magnusUpdated=null,gracilisUpdated=null;
   let shoulderLatUpdated=null,longShoulderUpdated=null,shortShoulderUpdated=null,teresMajorUpdated=null;
   const scapularRotation=key?.startsWith('scapularGirdle|scapRotate|')&&Number(key.split('|')[2])!==0;
   const coherentRhomboid=key.startsWith('scapularGirdle|')&&Number(key.split('|')[2])!==0;
@@ -430,6 +436,8 @@ export class MuscleCourseFollower{
   if(finishTriceps)for(const e of triceps)layerDemand.add(e.name);
   for(const e of this.active){
    if(!e.parts.some(p=>(all||p.mesh.visible||layerDemand.has(e.name))&&p.version!==key))continue;
+   if(e.adductorOriginField)magnusUpdated=e;
+   if(e.gracilisLayer)gracilisUpdated=e;
    if(bakedAxilla&&(e===latNative||e===teresReview)){for(const p of e.parts)p.version=all||p.mesh.visible?key:null;continue;}
    if(shoulderLatVisible&&e.name===shoulderLat)shoulderLatUpdated=e;
    if(this.region==='shoulder'&&e.name==='Teres major muscle.r')teresMajorUpdated=e;
@@ -481,6 +489,7 @@ export class MuscleCourseFollower{
    if(forearmBellyShift)e.stats.forearmBellyShift=forearmBellyShift;
    guideForearmRotation(e,key);
   }
+  if(magnusUpdated)applyAdductorOriginField(magnusUpdated,magnusUpdated.adductorOriginField,key);
   if(finishElbowContact){settleElbowFlexorContact(this,key,elbowContact);settleBrachialisBed(elbowContact[0],this,key);}
   if(finishTriceps)poseTricepsFamily(triceps.map(e=>e.tricepsTrack),key);
   if(pectoralUpdated?.size)posePectoralMantle(this,key,pectoralUpdated);
@@ -533,6 +542,8 @@ export class MuscleCourseFollower{
   }
   settleAbdLat=shoulderLatVisible?latNative:null;
   for(const ribbon of updatedRibbons)applySartoriusLayers(ribbon.surfaces);
+  if(magnusUpdated)applyAdductorRotationLayer(magnusUpdated,key,this.frames.get('Femur.r'));
+  if(gracilisUpdated)applyGracilisLayer(gracilisUpdated,gracilisUpdated.gracilisLayer,key,this.frames.get('Femur.r'));
   // Last pass: the two chosen bellies are the only writes; no adjacent
   // deltoid, cuff, other pectoral heads, or biceps long head is refit.
   if(key.startsWith('shoulder|flex|')){

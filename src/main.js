@@ -5,7 +5,7 @@ import {preparePairedReference} from './shoulder-lat-paired-review.js?v=63v';
 import {readStartupView} from './startup-view.js';
 import {HipLigamentDynamics} from './hip-ligament-dynamics.js';
 import {HIP_LIGAMENT_ATTACHMENTS} from '../config/muscle-attachments-hip.js';
-import {MuscleCourseFollower} from './muscle-course-forearm-v100.js';
+import {MuscleCourseFollower} from './muscle-course-forearm-v100.js?v=0.4.3';
 import {HipFascialDynamics} from './hip-fascial-dynamics.js';
 import {attachmentNames,attachmentRegions,registeredLayers} from '../config/muscle-attachments.js';
 import {UpperLimbArticulation} from './upper-limb-motion.js';
@@ -33,7 +33,7 @@ import {KNEE,KNEE_REVIEW} from '../config/knee.js';
 import {teachingLigamentTendency} from './kinematics.js';
 import {muscleColors,fasciaColors,tendonColors,tendonSheathColors,aponeurosisColors,spinalLigamentColors,hipLigamentColors} from './palette.js';
 import {hipPose,hipRanges,hipMuscleAction,hipLigamentScore} from './hip-motion.js';
-import {muscleGroups,spinalRegionMuscleGroups,presetMuscleState} from './muscle-groups.js';
+import {muscleGroups,spinalRegionMuscleGroups,presetMuscleState,muscleGroupButtonLabels} from './muscle-groups.js';
 import {renderSpinalMusclePanel,spinalMuscleSideLabel,spinalMuscleBulkNames} from './spinal-muscle-panel.js';
 import {spinalDisplayGroup,spinalDisplayNames,spinalDisplayRows,spinalDisplayState,setSpinalDisplayState,spinalConnectiveDefault,isSpinalCartilage} from './spinal-display-controls.js';
 import {splitObliqueAponeurosis} from './abdominal-wall.js';
@@ -688,7 +688,7 @@ function spinalMuscleGroupSection(key){
  return ['体幹筋群 / Trunk muscles','trunk'];
 }
 function appendMuscleGroupButton(parent,key,group){
- const button=document.createElement('button');button.type='button';button.dataset.muscleGroup=key;button.classList.toggle('selected',selectedMuscleGroup[focus]===key);button.textContent=group.label;
+ const button=document.createElement('button');button.type='button';button.dataset.muscleGroup=key;button.classList.toggle('selected',selectedMuscleGroup[focus]===key);const labels=muscleGroupButtonLabels(key,group);const jp=document.createElement('span');jp.textContent=labels.jp;const en=document.createElement('small');en.textContent=labels.en;button.append(jp,en);
  button.addEventListener('click',()=>applyMuscleGroup(key,group));parent.append(button);
 }
 function updateModeUI(){
