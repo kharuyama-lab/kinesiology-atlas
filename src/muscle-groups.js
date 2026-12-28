@@ -185,3 +185,34 @@ apply(ankle,{
 });
 export const muscleActionLegend='ON＝主作用筋／Fade＝補助作用・協調（角度・肢位・負荷によって変化）。非表示は「作用しない」という意味ではありません。';
 export function presetMuscleState(group,name){return !group?.names.includes(name)?'off':group.fadeNames?.includes(name)?'fade':'on';}
+
+
+// Concise bilingual button labels, shared by every Focus. These labels do
+// not change the muscles in a preset or its ON/Fade/OFF classification.
+const actionEnglish=Object.freeze({
+ flex:'Flexion',ext:'Extension',abd:'Abduction',add:'Adduction',ir:'Internal rotation',er:'External rotation',
+ elevation:'Elevation',depression:'Depression',protraction:'Protraction',retraction:'Retraction',
+ upwardRotation:'Upward rotation',downwardRotation:'Downward rotation',
+ pronation:'Pronation',supination:'Supination',dorsiflex:'Dorsiflexion',plantarflex:'Plantarflexion',
+ wristFlex:'Wrist flexion',wristExt:'Wrist extension',fingerFlex:'Finger flexion',
+ fingerMcpExt:'MP extension',fingerIpExt:'IP extension',intrinsic:'Hand intrinsics',
+ wristRadial:'Radial deviation',wristUlnar:'Ulnar deviation',
+ 'spinal-action-neck-flex':'Cervical flexors','spinal-action-neck-ext':'Cervical extensors',
+ 'spinal-action-neck-side-r':'Right lateral flexors','spinal-action-neck-side-l':'Left lateral flexors',
+ 'spinal-action-neck-rot-r':'Right rotators','spinal-action-neck-rot-l':'Left rotators',
+ 'spinal-action-trunk-flex':'Trunk flexors','spinal-action-trunk-ext':'Trunk extensors',
+ 'spinal-action-trunk-side-r':'Right lateral flexors','spinal-action-trunk-side-l':'Left lateral flexors',
+ 'spinal-action-trunk-rot-r':'Right rotators','spinal-action-trunk-rot-l':'Left rotators',
+ 'spinal-action-quiet-inspiration':'Quiet inspiration','spinal-action-quiet-expiration':'Quiet expiration',
+ 'spinal-action-forced-inspiration':'Forced inspiration','spinal-action-forced-expiration':'Forced expiration',
+ core:'Core muscles',
+ iliocostalis:'Iliocostalis',longissimus:'Longissimus',spinalis:'Spinalis',
+ transversospinalis:'Transversospinales',segmental:'Segmental muscles',abdominal:'Abdominal muscles',
+ thoracic:'Respiratory muscles',cervical:'Neck muscles',suboccipital:'Suboccipital muscles',
+ scapular:'Scapular muscles',pelvicFloor:'Pelvic floor muscles'
+});
+export function muscleGroupButtonLabels(key,group){
+ const [jp,existingEnglish]=group.label.split(' / ');
+ const compactHipRotation=hipMuscleGroups[key]===group?({er:'Ext. rot.',ir:'Int. rot.'}[key]):undefined;
+ return {jp,en:compactHipRotation||actionEnglish[key]||existingEnglish||''};
+}

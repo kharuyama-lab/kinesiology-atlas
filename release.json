@@ -1,9 +1,11 @@
 {
-  "version": "0.4.2",
+  "version": "0.4.3",
   "modelRevision": "8ca3b7421bcfbe88b85859eb1983d5cf79f21749",
   "distribution": "link sharing with noindex; no authentication",
-  "releaseDate": "2026-12-24",
+  "releaseDate": "2026-12-28",
   "changes": [
-    "デスクトップ操作パネルをワンタッチで折り畳み・復帰できる機能を追加"
+    "股関節屈曲時の大内転筋起始側の変形と、内外旋時の薄筋・半腱様筋・半膜様筋・長内転筋・短内転筋とのレイヤー関係を改善",
+    "Focus・関節運動・筋作用の選択ボタンの高さを統一し、筋作用名を日英併記。既存の配置・列数は維持",
+    "骨・軸などの表示操作とHELPのパネルを整理"
   ]
 }

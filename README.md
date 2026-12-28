@@ -1,4 +1,4 @@
-# ATLASCEND Kinesiology (BETA v0.4.2)
+# ATLASCEND Kinesiology (BETA v0.4.3)
 
 [更新履歴 / Release notes](release-notes.html)
 
