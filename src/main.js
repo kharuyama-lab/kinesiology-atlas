@@ -1,3 +1,4 @@
+import {ready,stageStatus,failStartup,setStartupDetail} from './startup-status.js?rev=0.4.4';
 import {opponensName,wristRetinaculumName,StaticOpponensOrigin,OpponensWristFollower} from './opponens-origin.js?release=opponens-origin-r1';
 import {hasForearmRotation,prepareForearmRotation} from './forearm-rotation-v100.js';
 import {prepareLatMotion,makeLatOutlineGuides} from './shoulder-lat-motion-layer-v80.js';
@@ -180,7 +181,7 @@ const axisGroup=new THREE.Group();scene.add(axisGroup);axisGroup.visible=false;
 const hipAxisGroup=new THREE.Group();scene.add(hipAxisGroup);hipAxisGroup.visible=false;let hipAxisOn=false,hipAxisLastBuild=0;
 
 function diagnostics(s){$('diagnostics').textContent=s}
-function status(s){$('modelStatus').textContent=s}
+function status(s){stageStatus(s)}
 function zaName(n){return typeof n.userData?.za_name==='string'?n.userData.za_name.trim():''}
 function nearestNamed(mesh){for(let p=mesh;p;p=p.parent){const nm=zaName(p);if(nm)return nm}return ''}
 function classify(name,sys){if(ankleRetinaculumNames.has(name))return 'ligament';if(sys==='skeletal')return 'bone';const declared=tissueByName.get(name)?.[2];if(declared)return declared;if(sys==='muscular')return 'muscle';if(/intervertebral disc/i.test(name))return 'disc';return name.toLowerCase().includes('meniscus')?'meniscus':'ligament'}
@@ -959,17 +960,17 @@ async function afterLoad(){
  }
 
  if(boneReview||muscleReview){setFocus('knee');setMode('kinesiology');updatePose();setView('lateral');}
- $('loadOverlay').hidden=true;status('Ready');diagnostics(`Structures: ${registered.size}; bones: ${allBones.length}\nProvisional centers and axes — not calibrated.\nScrew-home and patellar tracking are illustrative.`);
+ ready();diagnostics(`Structures: ${registered.size}; bones: ${allBones.length}\nProvisional centers and axes — not calibrated.\nScrew-home and patellar tracking are illustrative.`);
 }
-async function boot(){status('Loading');
+async function boot(){status('Loading');setStartupDetail('解剖モデルを取得しています');
  const results=await Promise.allSettled(assets.map(loadOne));
  const got=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
  const errs=results.filter(r=>r.status==='rejected').map(r=>String(r.reason));
  if(modelSources.has('skeletal')){
-  try{await afterLoad();diagnostics(got.join('\n')+'\n'+(errs.length?'Unavailable assets:\n'+errs.join('\n')+'\n':'')+$('diagnostics').textContent)}
-  catch(e){status('Initialization failed');const overlay=$('loadOverlay'),heading=document.createElement('strong'),detail=document.createElement('small');heading.textContent='3D initialization failed';detail.textContent=String(e?.stack||e);detail.style.cssText='max-width:min(90vw,720px);max-height:45vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left';overlay.replaceChildren(heading,detail);diagnostics(String(e?.stack||e));console.error(e)}
+  try{setStartupDetail('3D表示を準備しています');await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await afterLoad();diagnostics(got.join('\n')+'\n'+(errs.length?'Unavailable assets:\n'+errs.join('\n')+'\n':'')+$('diagnostics').textContent)}
+  catch(e){failStartup(e,'3D表示の準備に失敗しました');diagnostics(String(e?.stack||e));console.error(e)}
  }else{
-  status('Load failed');$('loadOverlay').innerHTML='<strong>Bone models unavailable</strong><small>See Diagnostics or load GLB files</small>';
+  failStartup(errs.join('\n')||'Femur.r / Tibia.r not found','解剖モデルを読み込めませんでした');
   diagnostics(errs.join('\n')||'Femur.r / Tibia.r not found');
  }
 }
@@ -1107,7 +1108,7 @@ if(ankleSolve)window.atlasBakeAnkle=(kind,value)=>{ankleBakeBusy=true;ankleRig.k
 
 
 
-function loadAnkleCache(){if(!ankleMotionCache||ankleMotionCache.ready)return;if(!ankleCacheLoad){$('modelStatus').textContent='Loading';ankleCacheLoad=ankleMotionCache.load().then(()=>{$('modelStatus').textContent='Ready';}).catch(error=>{$('modelStatus').textContent='Error';console.error(error);});}}
+function loadAnkleCache(){if(!ankleMotionCache||ankleMotionCache.ready)return;if(!ankleCacheLoad){stageStatus('Loading');ankleCacheLoad=ankleMotionCache.load().then(()=>{stageStatus('Ready');}).catch(error=>{stageStatus('Error');console.error(error);});}}
 
 if(ankleSolve)window.atlasBakeAnkleContacts=()=>[...ankleLigamentFollower.entries,...ankleMuscleFollower.entries,...ankleMuscleFollower.staticEntries,...ankleRetinaculumFollower.entries].map(e=>e.layerCandidates?{vertices:[...e.layerCandidates.vertices],faces:[...e.layerCandidates.faces]}:null);
 
