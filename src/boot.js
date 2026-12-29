@@ -1,15 +1,9 @@
-// This entry point has no library dependencies: module-load errors must be visible.
-const overlay=document.getElementById('loadOverlay'),status=document.getElementById('modelStatus'),diagnostics=document.getElementById('diagnostics');
-function fail(reason){
- if(status.textContent==='Ready')return;
- status.textContent='Load failed';overlay.hidden=false;overlay.replaceChildren();
- const title=document.createElement('strong');title.textContent='Unable to load the atlas';
- const detail=document.createElement('small');detail.textContent=String(reason?.message||reason||'Loading timed out');
- const retry=document.createElement('button');retry.textContent='Retry';retry.addEventListener('click',()=>location.reload());
- overlay.append(title,detail,retry);diagnostics.textContent=detail.textContent;
-}
-window.addEventListener('error',event=>fail(event.error||event.message));
-window.addEventListener('unhandledrejection',event=>fail(event.reason));
+// Lightweight entry: surface import/render failures and timeouts.
+import {failStartup,setStartupDetail} from './startup-status.js?rev=0.4.4';
+const status=document.getElementById('modelStatus');
+window.addEventListener('error',event=>failStartup(event.error||event.message));
+window.addEventListener('unhandledrejection',event=>failStartup(event.reason));
 const started=performance.now();
-const watch=setInterval(()=>{if(status.textContent==='Ready'||status.textContent.includes('failed'))clearInterval(watch);else if(performance.now()-started>90000){clearInterval(watch);fail('Loading timed out. See Diagnostics or retry.');}},1000);
-import('./main.js?release=0.4.3').catch(fail);
+const watch=setInterval(()=>{if(status.textContent==='Ready'||status.textContent.includes('failed'))clearInterval(watch);else if(performance.now()-started>90000){clearInterval(watch);failStartup('Loading timed out. Retry.');}},1000);
+setStartupDetail('アプリを準備しています');
+import('./main.js?release=0.4.4').catch(failStartup);

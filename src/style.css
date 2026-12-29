@@ -324,3 +324,16 @@ body.helpPage{display:block;height:auto;min-height:100dvh;overflow:auto}
 #sidebar[data-joint=hip] #muscleGroups [data-muscle-group]>span,#sidebar[data-joint=hip] #muscleGroups [data-muscle-group]>small{white-space:nowrap}
 #sidebar[data-joint=hip] #muscleGroups [data-muscle-group]>small{font-size:9px;letter-spacing:-.01em}
 @media(max-width:380px){#sidebar[data-joint=hip] #muscleGroups [data-muscle-group]>small{font-size:7.8px}}
+
+
+/* Startup is a distinct non-interactive state; after it only focus loads/errors show. */
+.startupOverlay{position:fixed;inset:0;z-index:1000;background:#081320;gap:10px;padding:24px;text-align:center;overflow:auto}
+.startupOverlay .startupLogo{width:72px;height:72px;object-fit:contain;margin-bottom:8px}
+.startupOverlay strong{font-size:clamp(20px,3.2vw,26px);font-weight:700;color:#e7f0fc}
+.startupOverlay small{font-size:14px;color:#a8c2d8}
+.startupOverlay p{font-size:14px;margin:6px 0;color:#9eb7cb}
+.startupOverlay details{font-size:12px;color:#a8c2d8;max-width:min(90vw,640px);text-align:left}
+.startupOverlay pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:25vh;overflow:auto}
+.startupOverlay button{min-height:40px}
+.stageStatus{position:absolute;left:55px;top:56px;z-index:6;padding:7px 10px;border:1px solid #466985;font-size:11px;pointer-events:none}
+@media(max-width:740px){.stageStatus{left:8px;top:48px;max-width:90%}}
